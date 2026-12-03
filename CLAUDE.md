@@ -47,7 +47,7 @@ El panel lateral "Actividad de agentes" arranca **CERRADO** por defecto en las v
 - `vite.config.ts` usa `base: './'`. Los assets se referencian con rutas relativas.
 - MapLibre usa estilos vectoriales públicos **sin token** (CARTO Positron / OpenFreeMap).
 - Three.js / R3F se carga con `React.lazy` + `Suspense` y usa **geometría procedural** (sin archivos `.glb` pesados).
-- Despliegue: `.github/workflows/deploy.yml` construye y publica en cada push a `main`.
+- Despliegue: `.github/workflows/deploy.yml` construye en cada push a `main` y publica `dist/` en la rama `gh-pages` (Pages: "Deploy from a branch" → `gh-pages` / root).
 
 ## 5. Verificación obligatoria en cada entrega
 
