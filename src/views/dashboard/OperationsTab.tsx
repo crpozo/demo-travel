@@ -1,5 +1,5 @@
 /* Operaciones: lista de viajes y mapa de rutas sobre el mismo estado. */
-import { Suspense, lazy, useCallback, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import type { MapBounds, MapPoint } from "@/components/map/TravelMap3D";
 import type { CSSVars } from "@/components/ui/primitives";
 import { Dot, MetricStrip, Status } from "@/components/ui/primitives";
@@ -8,6 +8,8 @@ import { DEST, ORDER, SEM, ST } from "@/data/seed";
 import { clientOf, route, sum, tMargin, tTotal } from "@/lib/agency";
 import { fmt, pct0, pct1 } from "@/lib/format";
 import { useAgency } from "@/store/useAgencyStore";
+import { Inbox } from "@/components/ui/icons";
+import { ImportDrawer } from "./operations/ImportDrawer";
 import { TripDrawer } from "./operations/TripDrawer";
 
 /** Lado del código de aeropuerto para que no se pisen en el Caribe. */
@@ -56,6 +58,25 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
     if (pnr && from === "map") rowRefs.current[pnr]?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, []);
   const close = useCallback(() => setOpen(null), []);
+  const [imp, setImp] = useState(false);
+  /** Viaje recién importado: se resalta en la lista y vuela en el mapa unos segundos. */
+  const [flash, setFlash] = useState<string | null>(null);
+  const closeImp = useCallback(() => setImp(false), []);
+  const created = useCallback((pnr: string) => {
+    setFlt("all");
+    setImp(false);
+    setOpen(null);
+    setFlash(pnr);
+  }, []);
+  useEffect(() => {
+    if (!flash) return;
+    const a = window.setTimeout(() => rowRefs.current[flash]?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 120);
+    const b = window.setTimeout(() => setFlash(null), 6000);
+    return () => {
+      window.clearTimeout(a);
+      window.clearTimeout(b);
+    };
+  }, [flash]);
   const trips = [...s.trips].filter((t) => flt === "all" || t.status === flt || (flt === "quoted" && t.status === "held")).sort((a, b) => ORDER.indexOf(b.status) - ORDER.indexOf(a.status) || a.pnr.localeCompare(b.pnr));
   const num: Record<string, number> = {};
   trips.forEach((t, i) => {
@@ -85,6 +106,8 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
   });
   const fitKey = scope + ":" + fitN + ":" + trips.map((t) => t.destKey).sort().join();
   const pick = (pnr: string) => {
+    setImp(false);
+    setFlash(null);
     setOpen(pnr);
     setHoverS(pnr);
   };
@@ -100,7 +123,19 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
         ]}
       />
       <div className="p-6 md:p-8">
-        <div className="split sf bd rounded-lg overflow-hidden">
+        <div className="flex justify-end mb-3">
+          <button
+            className="b2"
+            onClick={() => {
+              setOpen(null);
+              setImp(true);
+            }}
+          >
+            <Inbox size={14} />
+            Importar PNR / Correo
+          </button>
+        </div>
+        <div data-tour="dashboard" className="split sf bd rounded-lg overflow-hidden">
           <div className="flex flex-col min-h-0 split-l">
             <div className="px-4 py-3 bb flex flex-wrap items-center justify-between gap-x-3 gap-y-2 shrink-0">
               <span className="text-sm font-semibold whitespace-nowrap">
@@ -114,7 +149,7 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
               {trips.map((t, ix) => {
                 const c = clientOf(s, t.clientId),
                   tot = tTotal(t),
-                  on = hover === t.pnr || open === t.pnr;
+                  on = hover === t.pnr || open === t.pnr || flash === t.pnr;
                 return (
                   <li
                     key={t.pnr}
@@ -162,7 +197,7 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
           </div>
           <div className="relative split-r bl" style={{ minHeight: 360 }}>
             <Suspense fallback={null}>
-              <TravelMap3D points={points} activeId={open} hoverId={hover} onHover={(id) => setHover(id, "map")} onPick={pick} fit={REGION[scope]} fitKey={fitKey} ariaLabel="Mapa de rutas desde Quito" />
+              <TravelMap3D points={points} activeId={open ?? flash} hoverId={hover} onHover={(id) => setHover(id, "map")} onPick={pick} fit={REGION[scope]} fitKey={fitKey} ariaLabel="Mapa de rutas desde Quito" />
             </Suspense>
             <div className="absolute flex gap-2" style={{ top: 12, right: 12 }}>
               <Seg
@@ -186,6 +221,7 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
         </div>
       </div>
       <TripDrawer pnr={shown ? open : null} onClose={close} />
+      <ImportDrawer open={shown && imp} onClose={closeImp} onCreated={created} />
     </div>
   );
 }

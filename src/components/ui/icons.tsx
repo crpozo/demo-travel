@@ -50,6 +50,10 @@ export const ChevronDown = mk(L.ChevronDown, "ChevronDown");
 export const TrendingDown = mk(L.TrendingDown, "TrendingDown");
 export const Hourglass = mk(L.Hourglass, "Hourglass");
 export const Plus = mk(L.Plus, "Plus");
+export const Route = mk(L.Route, "Route");
+export const Inbox = mk(L.Inbox, "Inbox");
+export const Mail = mk(L.Mail, "Mail");
+export const Sparkles = mk(L.Sparkles, "Sparkles");
 
 /** Tótem vertical del kiosco (no existe en lucide con esta proporción 9:16). */
 export const Monitor: IconType = ({ size = 16, className = "", color, strokeWidth = 1.75, style }) => (

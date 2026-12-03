@@ -27,6 +27,8 @@ export interface AgencyStore {
   paletteOpen: boolean;
   toasts: Toast[];
   aiOn: boolean;
+  /** Paso del recorrido guiado (0–3) o `null` si está cerrado. */
+  tour: number | null;
 
   dispatch: (a: AgencyAction) => void;
   /** Navega a una vista ("explorar", "3d", "concierge", "kiosco", "dashboard") o a un tab del dashboard ("pagos"…). */
@@ -44,6 +46,7 @@ export interface AgencyStore {
   setPalette: (open: boolean) => void;
   togglePalette: () => void;
   setAiOn: (on: boolean) => void;
+  setTour: (step: number | null) => void;
 }
 
 const r0 = initialRoute();
@@ -56,6 +59,7 @@ export const useAgencyStore = create<AgencyStore>()((set, get) => ({
   paletteOpen: false,
   toasts: [],
   aiOn: false,
+  tour: null,
 
   dispatch: (a) => set((s) => ({ data: reducer(s.data, a) })),
 
@@ -97,6 +101,7 @@ export const useAgencyStore = create<AgencyStore>()((set, get) => ({
   setPalette: (open) => set({ paletteOpen: open }),
   togglePalette: () => set((s) => ({ paletteOpen: !s.paletteOpen })),
   setAiOn: (on) => set({ aiOn: on }),
+  setTour: (step) => set({ tour: step }),
 }));
 
 /** Acceso de las vistas al estado de negocio y a las acciones comunes (misma forma que usaba el prototipo). */

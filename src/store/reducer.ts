@@ -97,6 +97,13 @@ export function reducer(s: AgencyState, a: AgencyAction): AgencyState {
       n = audit(n, "kiosco-uio", "write", "accepted", `Lead ${a.client.name} captado: ${a.client.prize} · interés ${DEST[a.trip.destKey].n}`, a.client.id);
       return audit(n, "erp-core", "write", "accepted", `Cliente y viaje ${a.trip.pnr} creados en estado lead; asignado a ${sellerName(s, a.trip.seller)}`, a.client.id);
     }
+    case "TRIP_IMPORT": {
+      if (tripOf(s, a.trip.pnr)) return s;
+      let n: AgencyState = { ...s, clients: clientOf(s, a.client.id) ? s.clients : [...s.clients, a.client], trips: [...s.trips, a.trip], bankTransactions: a.tx ? [a.tx, ...s.bankTransactions] : s.bankTransactions };
+      n = audit(n, "erp-core", "read", "accepted", `Leyó ${a.source} ${a.code} y extrajo ${a.fields} datos sin digitación`, a.client.id);
+      n = audit(n, "erp-core", "write", "accepted", `Viaje ${a.trip.pnr} creado desde ${a.source}: UIO → ${DEST[a.trip.destKey].c}, ${a.trip.pax} viajeros; asignado a ${sellerName(s, a.trip.seller)}`, a.client.id);
+      return a.tx ? audit(n, "bancos", "write", "accepted", `Abono de ${fmt(a.tx.amount)} de ${a.code} conciliado con ${a.trip.pnr}`, a.client.id) : n;
+    }
     case "ALERT_RESOLVE": {
       const n = { ...s, floor: s.floor.map((f) => (f.id === a.id ? { ...f, alert: false, resolved: true, topic: "Exoneración de penalidad aprobada" } : f)) };
       return audit(n, "callcenter", "write", "confirmed", `Supervisión intervino la llamada de Paola M.: exoneración de penalidad de ${fmt(a.penalty || 0)} aprobada para ${a.client || "la clienta"}`);

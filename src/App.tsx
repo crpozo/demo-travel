@@ -9,6 +9,7 @@ import { useAgencyStore } from "@/store/useAgencyStore";
 import { ActivityPanel } from "@/components/ui/ActivityPanel";
 import { CommandPalette, type PaletteItem } from "@/components/ui/CommandPalette";
 import { Rail, VIEWS } from "@/components/ui/Rail";
+import { GuidedTour } from "@/components/ui/GuidedTour";
 import { ToastStack } from "@/components/ui/ToastStack";
 import { Topbar } from "@/components/ui/Topbar";
 import { FolderOpen, LayoutGrid, PanelRightClose, PanelRightOpen, Phone } from "@/components/ui/icons";
@@ -156,6 +157,7 @@ export default function App() {
       </div>
       <div id="mv-portal" />
       {pal && <CommandPalette items={items} onClose={() => useAgencyStore.getState().setPalette(false)} />}
+      <GuidedTour />
       <ToastStack />
     </div>
     </MotionConfig>

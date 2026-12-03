@@ -239,6 +239,7 @@ export type AgencyAction =
   | { type: "TX_SUGGEST"; id: string; pnr: string | null; conf: number; why: string }
   | { type: "TX_INVOICE"; id: string }
   | { type: "LEAD_CAPTURE"; client: Client; trip: Trip }
+  | { type: "TRIP_IMPORT"; client: Client; trip: Trip; source: string; code: string; fields: number; tx?: BankTransaction }
   | { type: "ALERT_RESOLVE"; id: string; penalty?: number; client?: string }
   | { type: "CALL_SAVED"; pnr: string; confirmed?: number };
 

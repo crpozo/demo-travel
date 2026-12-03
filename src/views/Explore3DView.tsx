@@ -168,7 +168,7 @@ export default function Explore3DView() {
       </div>
       <div className="p-6 md:p-8 x3d">
         <div className="flex flex-col gap-4 min-w-0">
-          <div className="sf bd rounded-lg overflow-hidden">
+          <div data-tour="3d" className="sf bd rounded-lg overflow-hidden">
             <div className="px-3 py-2 bb flex flex-wrap items-center gap-2">
               <div className="seg" role="group" aria-label={"Cámara"}>
                 <button onClick={() => focus(PRESETS[scene].iso)}>Isométrica</button>

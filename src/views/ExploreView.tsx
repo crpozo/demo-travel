@@ -301,7 +301,7 @@ export function ExploreView() {
         </div>
       </div>
       <div className="p-6 md:p-8 flex flex-col gap-6">
-        <div className="xsplit sf bd rounded-lg overflow-hidden">
+        <div data-tour="explorar" className="xsplit sf bd rounded-lg overflow-hidden">
           <div className="xmap">
             <Suspense fallback={null}>
               <TravelMap3D points={mapPoints} activeId={sel} onPick={pickOnMap} fitKey={"all:" + fitN} ariaLabel="Mapa de destinos desde Quito" />
