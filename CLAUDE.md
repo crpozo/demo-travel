@@ -66,6 +66,9 @@ src/
   store/navigation.ts        Rutas por hash
   components/ui/             Rail, Topbar, CommandPalette (Ctrl+K), SlideOverDrawer, ToastStack,
                              SegmentedControl, SplitFlapText, AnimatedNumber, ActivityPanel, primitives, icons
+  components/map/            TravelMap3D (MapLibre GL + Turf; se carga con React.lazy)
+  scenes3d/                  TravelCanvas3D (cámara, ambiente Día/Atardecer/Noche, océano), CruiseScene3D,
+                             GalapagosScene3D, ResortScene3D, kit (materiales, hotspots), poses (cámaras, sin Three)
   views/                     ExploreView, Explore3DView, ConciergeView, KioskView
   views/dashboard/           DashboardView + OperationsTab, CallCenterTab, PaymentsTab, CommissionsTab, SystemsTab
 legacy-App.jsx               Prototipo original (referencia; no se compila ni se despliega)

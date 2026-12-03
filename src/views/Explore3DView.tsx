@@ -1,118 +1,62 @@
-/* Explorar en 3D: maqueta CSS-3D (perspective/transform) de tres escenas con configuración y precio en vivo.
-   Se reemplazará por Three.js / React Three Fiber en una entrega posterior. */
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+/* Explorar en 3D: tres maquetas WebGL (Three.js / React Three Fiber, geometría procedural)
+   con configuración y precio en vivo. El escenario y cada escena se cargan bajo demanda. */
+import { Suspense, lazy, useEffect, useState } from "react";
 import type { LineItem } from "@/types/agency";
 import { SEM } from "@/data/seed";
 import { li, sum } from "@/lib/agency";
-import { fmt, reducedMotion } from "@/lib/format";
-import { useAgency } from "@/store/useAgencyStore";
+import { fmt } from "@/lib/format";
+import { useAgency, useAgencyStore } from "@/store/useAgencyStore";
 import { AN } from "@/components/ui/AnimatedNumber";
 import { Check, MessageSquare } from "@/components/ui/icons";
 import { Stepper } from "@/components/ui/primitives";
 import { SegPill } from "@/components/ui/SegmentedControl";
+import { EXPLODED_POSE, PRESETS, ZONE_POSE, cabinPose, deckPose, galStopPose, type CamPose } from "@/scenes3d/poses";
 import { SCENES, explorePkg, type ExploreFilters, type SceneKey } from "@/views/explore/catalog";
 import { useArmar } from "@/views/explore/useArmar";
-import { CruisePanel, CruiseScene } from "./explore3d/CruiseScene";
-import { GalapagosPanel, GalapagosScene } from "./explore3d/GalapagosScene";
-import { ResortPanel, ResortScene } from "./explore3d/ResortScene";
-import { ADDON_DECKS, AMBS, CABINS, CAM0, DECKS, GAL_CABINS, GAL_STOPS, VIEWS3, ZONES, isSceneKey, legPt, type Addons, type Amb, type CabinKey, type Cam, type ClickGuard, type Deck, type DeckId, type GalCabinKey, type Pt, type RoomViewKey, type Zone, type ZoneId } from "./explore3d/data";
+import { ADDON_DECKS, AMBS, CABINS, DECKS, GAL_CABINS, GAL_STOPS, VIEWS3, ZONES, isSceneKey, type Addons, type Amb, type CabinKey, type Deck, type DeckId, type GalCabinKey, type RoomViewKey, type Zone, type ZoneId } from "./explore3d/data";
+import { CruisePanel, GalapagosPanel, ResortPanel } from "./explore3d/panels";
+
+const TravelCanvas3D = lazy(() => import("@/scenes3d/TravelCanvas3D"));
+const CruiseScene3D = lazy(() => import("@/scenes3d/CruiseScene3D"));
+const GalapagosScene3D = lazy(() => import("@/scenes3d/GalapagosScene3D"));
+const ResortScene3D = lazy(() => import("@/scenes3d/ResortScene3D"));
 
 const SCENE_KEYS = Object.keys(SCENES) as SceneKey[];
+const LAST_DAY = GAL_STOPS.length - 1;
 
 /** Elemento que cumple la condición; las claves son uniones cerradas, así que siempre existe. */
 const pick = <T,>(arr: readonly T[], pred: (x: T) => boolean): T => arr.find(pred) ?? arr[0];
 
 export default function Explore3DView() {
   const { state: s, dispatch, go } = useAgency();
+  const active = useAgencyStore((st) => st.view === "3d");
   const armar = useArmar();
   const scene: SceneKey = isSceneKey(s.ui.scene) ? s.ui.scene : "crucero";
   const [amb, setAmb] = useState<Amb>("dia");
-  const [cam, setCam] = useState<Cam>(CAM0[scene]);
-  const camRef = useRef<Cam>(cam);
-  camRef.current = cam;
-  const [live, setLive] = useState(false);
+  /** Encuadre pedido a la cámara; `n` cambia en cada petición para relanzar la transición. */
+  const [shot, setShot] = useState<{ pose: CamPose; n: number }>({ pose: PRESETS[scene].inicio, n: 0 });
   const [auto, setAuto] = useState(false);
-  const [sc, setSc] = useState(1);
-  const stageRef = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ x: number; y: number; c: Cam } | null>(null);
-  const moved = useRef(false);
   const [F, setF] = useState({ ad: 2, ni: 0 });
   const [exploded, setExploded] = useState(false);
   const [deck, setDeck] = useState<DeckId>(9);
   const [cabin, setCabin] = useState<CabinKey>("balcon");
   const [addons, setAddons] = useState<Addons>({});
   const [day, setDay] = useState(0);
+  const [arrived, setArrived] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const yRef = useRef<HTMLDivElement>(null);
-  /** Id del frame o del temporizador en curso del recorrido. */
-  const legRef = useRef(0);
   const [galCab, setGalCab] = useState<GalCabinKey>("doble");
   const [zone, setZone] = useState<ZoneId>("villas");
   const [view, setView] = useState<RoomViewKey>("mar");
 
+  const focus = (pose: CamPose) => {
+    setAuto(false);
+    setShot((c) => ({ pose, n: c.n + 1 }));
+  };
   useEffect(() => {
-    setCam(CAM0[scene]);
+    setShot((c) => ({ pose: PRESETS[scene].inicio, n: c.n + 1 }));
     setAuto(false);
     setPlaying(false);
   }, [scene]);
-  useEffect(() => {
-    const el = stageRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(([e]) => setSc(Math.max(0.5, Math.min(1.05, e.contentRect.width / 980))));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  useEffect(() => {
-    if (!auto || reducedMotion()) return;
-    let raf: number;
-    setLive(true);
-    const step = () => {
-      setCam((c) => ({ ...c, rz: (c.rz + 0.18) % 360 }));
-      raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => {
-      cancelAnimationFrame(raf);
-      setLive(false);
-    };
-  }, [auto]);
-
-  const focus = (c: Cam) => {
-    setAuto(false);
-    setLive(false);
-    setCam(c);
-  };
-  const onDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (e.button !== undefined && e.button !== 0) return;
-    drag.current = { x: e.clientX, y: e.clientY, c: camRef.current };
-    moved.current = false;
-    setAuto(false);
-  };
-  const onMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const d = drag.current;
-    if (!d) return;
-    const dx = e.clientX - d.x,
-      dy = e.clientY - d.y;
-    if (!moved.current && Math.hypot(dx, dy) < 4) return;
-    if (!moved.current) {
-      moved.current = true;
-      setLive(true);
-      try {
-        stageRef.current?.setPointerCapture(e.pointerId);
-      } catch {
-        /* puntero ya liberado */
-      }
-    }
-    setCam({ rz: d.c.rz + dx * 0.35, rx: Math.max(0, Math.min(78, d.c.rx - dy * 0.3)) });
-  };
-  const onUp = () => {
-    drag.current = null;
-    setTimeout(() => setLive(false), 0);
-  };
-  const click: ClickGuard = (fn) => () => {
-    if (moved.current) return;
-    fn();
-  };
 
   /* ---- precios y configuración ---- */
   const destKey = scene === "crucero" ? "crucero" : scene === "galapagos" ? "galapagos" : "cancun";
@@ -168,92 +112,41 @@ export default function Explore3DView() {
   ];
   const reserve = () => armar({ ...o, items: o.items.concat(extras), tot: total }, { ...baseF, style: scene === "resort" ? "todo" : "boutique" }, s.ui.profile !== undefined ? s.ui.profile : "sofia", extras);
 
-  /* ---- Galápagos: recorrido ---- */
-  const placeYacht = useCallback((p: Pt) => {
-    const el = yRef.current;
-    if (!el) return;
-    const c = camRef.current;
-    el.style.transform = `translate3d(${p.x}px, ${p.y}px, 14px) rotateZ(${-c.rz}deg) rotateX(${-c.rx}deg)`;
-  }, []);
-  // Sin dependencias a propósito: mantiene el yate orientado a cámara en cada render.
+  /* ---- Galápagos: recorrido día a día ---- */
+  // Con el recorrido en marcha, cada llegada programa la salida hacia la parada siguiente.
   useEffect(() => {
-    if (scene === "galapagos") placeYacht(GAL_STOPS[day]);
-  });
-  const sail = useCallback(
-    (from: number, to: number, then?: () => void) => {
-      if (reducedMotion()) {
-        setDay(to);
-        placeYacht(GAL_STOPS[to]);
-        then?.();
-        return;
-      }
-      const t0 = performance.now(),
-        dur = 2200;
-      const step = (now: number) => {
-        const t = Math.min(1, (now - t0) / dur),
-          e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-        placeYacht(legPt(from, e));
-        if (t < 1) {
-          legRef.current = requestAnimationFrame(step);
-        } else {
-          setDay(to);
-          then?.();
-        }
-      };
-      legRef.current = requestAnimationFrame(step);
-    },
-    [placeYacht],
-  );
-  useEffect(() => () => cancelAnimationFrame(legRef.current), []);
-  const playFrom = useCallback(
-    (i: number) => {
-      setPlaying(true);
-      const next = (k: number) => {
-        if (k >= GAL_STOPS.length - 1) {
-          setPlaying(false);
-          return;
-        }
-        sail(k, k + 1, () => {
-          legRef.current = window.setTimeout(() => next(k + 1), 700);
-        });
-      };
-      next(i);
-    },
-    [sail],
-  );
-  const stop = () => {
-    cancelAnimationFrame(legRef.current);
-    clearTimeout(legRef.current);
-    setPlaying(false);
-    placeYacht(GAL_STOPS[day]);
-  };
-  const jump = (i: number) => {
-    stop();
-    if (i === day) return;
-    if (i === day + 1) sail(day, i);
-    else {
-      setDay(i);
-      placeYacht(GAL_STOPS[i]);
+    if (!playing || arrived !== day) return;
+    if (day >= LAST_DAY) {
+      setPlaying(false);
+      return;
     }
+    const t = window.setTimeout(() => setDay(day + 1), 750);
+    return () => window.clearTimeout(t);
+  }, [playing, arrived, day]);
+  const jump = (i: number) => {
+    setPlaying(false);
+    setDay(i);
+    focus(galStopPose(i));
   };
   const togglePlay = () => {
     if (playing) {
-      stop();
+      setPlaying(false);
       return;
     }
-    if (day >= 4) {
+    if (day >= LAST_DAY) {
       setDay(0);
-      placeYacht(GAL_STOPS[0]);
-      playFrom(0);
-    } else playFrom(day);
+      focus(galStopPose(0));
+    }
+    setAuto(false);
+    setPlaying(true);
   };
 
-  /* ---- escenas ---- */
-  const camT = `rotateX(${cam.rx}deg) rotateZ(${cam.rz}deg) scale(${sc})`;
+  /* ---- selección en la maqueta ---- */
   const pickDeck = (dk: Deck) => {
+    const open = exploded || dk.id === 9;
     setDeck(dk.id);
-    if (dk.id !== 0 && dk.id !== 12 && dk.id !== 6) setExploded(true);
-    focus(dk.cam);
+    if (dk.id === 9) setExploded(true);
+    focus(deckPose(dk.id, open));
     const ad = dk.addon;
     if (ad) setAddons((a) => ({ ...a, [ad.id]: true }));
   };
@@ -261,11 +154,11 @@ export default function Explore3DView() {
     setCabin(k);
     setDeck(9);
     setExploded(true);
-    focus({ rx: 58, rz: k === "interior" ? -10 : k === "vista" ? -48 : 30 });
+    focus(cabinPose(k));
   };
   const pickZone = (z: Zone) => {
     setZone(z.id);
-    focus(z.cam);
+    focus(ZONE_POSE[z.id]);
   };
 
   return (
@@ -285,14 +178,14 @@ export default function Explore3DView() {
           <div className="sf bd rounded-lg overflow-hidden">
             <div className="px-3 py-2 bb flex flex-wrap items-center gap-2">
               <div className="seg" role="group" aria-label={"Cámara"}>
-                <button onClick={() => focus({ rx: 56, rz: -32 })}>Isométrica</button>
-                <button onClick={() => focus({ rx: 0, rz: 0 })}>Superior</button>
+                <button onClick={() => focus(PRESETS[scene].iso)}>Isométrica</button>
+                <button onClick={() => focus(PRESETS[scene].top)}>Superior</button>
                 <button aria-pressed={auto} onClick={() => setAuto((a) => !a)}>
                   Auto-rotar
                 </button>
                 <button
                   onClick={() => {
-                    focus(CAM0[scene]);
+                    focus(PRESETS[scene].inicio);
                     setExploded(false);
                   }}
                 >
@@ -308,29 +201,19 @@ export default function Explore3DView() {
                 ))}
               </div>
             </div>
-            <div
-              ref={stageRef}
-              className={"s3d amb-" + amb + (drag.current && moved.current ? " drag" : "")}
-              onPointerDown={onDown}
-              onPointerMove={onMove}
-              onPointerUp={onUp}
-              onPointerCancel={onUp}
-              onPointerLeave={() => {
-                if (drag.current) onUp();
-              }}
-              aria-label={`Maqueta 3D de ${SCENES[scene].n}. Arrastra para girar.`}
-              role="application"
-            >
-              <div key={scene} className={"cam" + (live ? " live" : "")} style={{ transform: camT }}>
-                {scene === "crucero" ? (
-                  <CruiseScene cam={cam} deck={deck} cabin={cabin} addons={addons} exploded={exploded} click={click} pickDeck={pickDeck} />
-                ) : scene === "galapagos" ? (
-                  <GalapagosScene cam={cam} day={day} click={click} jump={jump} yachtRef={yRef} />
-                ) : (
-                  <ResortScene cam={cam} zone={zone} click={click} pickZone={pickZone} />
-                )}
-              </div>
-              <div className="absolute text-xs px-2 py-1 rounded hint3d" style={{ left: 12, bottom: 12 }}>
+            <div className={"s3d amb-" + amb} aria-label={`Maqueta 3D de ${SCENES[scene].n}. Arrastra para girar.`} role="application">
+              <Suspense fallback={<div className="absolute inset-0 flex items-center justify-center text-sm mut">Preparando la maqueta 3D…</div>}>
+                <TravelCanvas3D amb={amb} pose={shot.pose} poseKey={shot.n} autoRotate={auto} active={active} sea={scene === "crucero" ? "caribe" : "turquesa"}>
+                  {scene === "crucero" ? (
+                    <CruiseScene3D deck={deck} cabin={cabin} addons={addons} exploded={exploded} pickDeck={pickDeck} />
+                  ) : scene === "galapagos" ? (
+                    <GalapagosScene3D day={day} jump={jump} onArrive={setArrived} />
+                  ) : (
+                    <ResortScene3D zone={zone} pickZone={pickZone} />
+                  )}
+                </TravelCanvas3D>
+              </Suspense>
+              <div className="absolute text-xs px-2 py-1 rounded hint3d" style={{ left: 12, bottom: 12, pointerEvents: "none" }}>
                 Arrastra para girar · toca una zona
               </div>
               {scene === "crucero" && (
@@ -340,7 +223,7 @@ export default function Explore3DView() {
                   aria-pressed={exploded}
                   onClick={() => {
                     setExploded((x) => !x);
-                    focus({ rx: 62, rz: -30 });
+                    focus(exploded ? PRESETS.crucero.inicio : EXPLODED_POSE);
                   }}
                 >
                   {exploded ? "Juntar cubiertas" : "Separar cubiertas"}

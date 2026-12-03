@@ -1,0 +1,128 @@
+/* Paneles de detalle bajo la maqueta 3D: cubiertas y cabinas, recorrido por días y zonas del resort. */
+import { Pause, Play } from "@/components/ui/icons";
+import { fmt } from "@/lib/format";
+import { explorePkg, type ExploreFilters } from "@/views/explore/catalog";
+import { CABINS, DECKS, GAL_STOPS, ZONES, type Addons, type CabinKey, type Deck, type DeckId, type Zone, type ZoneId } from "./data";
+
+interface CruisePanelProps {
+  deck: DeckId;
+  cabin: CabinKey;
+  addons: Addons;
+  /** Filtros con los que se cotiza cada categoría de cabina. */
+  filters: ExploreFilters;
+  pickDeck: (dk: Deck) => void;
+  pickCabin: (k: CabinKey) => void;
+}
+
+/** Listas de cubiertas y categorías de cabina bajo la maqueta. */
+export function CruisePanel({ deck, cabin, addons, filters, pickDeck, pickCabin }: CruisePanelProps) {
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      <div className="sf bd rounded-lg overflow-hidden">
+        <div className="px-4 py-2.5 bb text-sm font-semibold">Cubiertas</div>
+        <ul className="dv">
+          {DECKS.map((dk) => (
+            <li key={dk.id}>
+              <button onClick={() => pickDeck(dk)} className={"w-full px-4 py-2.5 text-left flex items-center justify-between gap-3 " + (deck === dk.id ? "sb" : "hv")}>
+                <span>
+                  <span className="text-sm font-medium">{dk.n}</span>
+                  <span className="block text-xs mut">{dk.sub}</span>
+                </span>
+                {dk.addon && <span className="text-xs mut whitespace-nowrap">{addons[dk.addon.id] ? "Añadido" : "+" + fmt(dk.addon.price) + (dk.addon.per === "persona" ? " p/p" : "")}</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="sf bd rounded-lg overflow-hidden">
+        <div className="px-4 py-2.5 bb text-sm font-semibold">Categoría de cabina</div>
+        <ul className="dv">
+          {CABINS.map(([k, l, h]) => {
+            const p = explorePkg("crucero", filters, h);
+            return (
+              <li key={k}>
+                <button onClick={() => pickCabin(k)} className={"w-full px-4 py-2.5 text-left flex items-center justify-between gap-3 " + (cabin === k ? "sb" : "hv")} aria-pressed={cabin === k}>
+                  <span className="text-sm font-medium">{l}</span>
+                  <span className="tn text-sm">
+                    {fmt(p.pp)} <span className="text-xs mut">p/p</span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+interface GalapagosPanelProps {
+  day: number;
+  playing: boolean;
+  /** Reproduce o pausa el recorrido. */
+  onToggle: () => void;
+  jump: (i: number) => void;
+}
+
+/** Línea de tiempo del recorrido y detalle del día bajo la maqueta. */
+export function GalapagosPanel({ day, playing, onToggle, jump }: GalapagosPanelProps) {
+  return (
+    <div className="sf bd rounded-lg overflow-hidden">
+      <div className="px-4 py-3 bb flex flex-wrap items-center gap-3">
+        <button className="b1" onClick={onToggle}>
+          {playing ? <Pause size={14} /> : <Play size={14} />}
+          {playing ? "Pausar" : "Reproducir recorrido"}
+        </button>
+        <ol className="flex-1 grid grid-cols-5 gap-1" aria-label={"Días del recorrido"}>
+          {GAL_STOPS.map((st, i) => (
+            <li key={i}>
+              <button onClick={() => jump(i)} aria-current={day === i ? "step" : undefined} className={"w-full rounded-md px-2 py-1.5 text-left " + (day === i ? "inkbg" : i < day ? "sb" : "hv bd")} style={{ transition: "background-color .3s cubic-bezier(.22,1,.36,1)" }}>
+                <span className="block text-xs" style={{ opacity: 0.75 }}>
+                  {"Día "}
+                  <span className="tn">{i + 1}</span>
+                </span>
+                <span className="block text-sm font-medium truncate">{st.isla}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </div>
+      <div key={day} className="vin px-4 py-3 grid gap-3 md:grid-cols-3">
+        <div className="md:col-span-2">
+          <div className="text-sm font-semibold">
+            {"Día "}
+            <span className="tn">{day + 1}</span>
+            {" · "}
+            {GAL_STOPS[day].t}
+          </div>
+          <p className="text-sm mut mt-0.5">{GAL_STOPS[day].d}</p>
+        </div>
+        <div>
+          <div className="text-xs mut">Avistamientos</div>
+          <ul className="text-sm mt-0.5">
+            {GAL_STOPS[day].av.map((a) => (
+              <li key={a}>{a}</li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Tarjetas de zona del resort bajo la maqueta. */
+export function ResortPanel({ zone, pickZone }: { zone: ZoneId; pickZone: (z: Zone) => void }) {
+  return (
+    <div className="grid gap-4 md:grid-cols-3">
+      {ZONES.map((z) => (
+        <button key={z.id} onClick={() => pickZone(z)} aria-pressed={zone === z.id} className={"sf bd rounded-lg p-4 text-left " + (zone === z.id ? "" : "hv")} style={zone === z.id ? { boxShadow: "inset 0 0 0 1.5px #14140F" } : undefined}>
+          <div className="text-sm font-semibold">{z.n}</div>
+          <div className="text-xs mut mt-0.5">{z.sub}</div>
+          <div className="text-sm mt-2">
+            <span className="tn">+{fmt(z.delta)}</span> <span className="text-xs mut">por noche</span>
+          </div>
+        </button>
+      ))}
+    </div>
+  );
+}
