@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import { ArrowRight, Check, CreditCard, Lock } from "@/components/ui/icons";
 import { Status } from "@/components/ui/primitives";
-import { SegPill } from "@/components/ui/SegmentedControl";
+import { Seg } from "@/components/ui/SegmentedControl";
 import { fmt } from "@/lib/format";
 import type { SemKey } from "@/types/agency";
 import { HOLD_H, MIN_MARGIN, expiry, payCodeFor } from "./constants";
@@ -90,14 +90,7 @@ export function ApprovalSteps({ hitl, pnr, net, mg, mgp, tot, onMode, onPrepare,
         {hitl.reset && st === 0 && <Status k="warn">Cambiaste la selección: vuelve a preparar la reserva.</Status>}
         {st === 0 && (
           <div className="flex flex-wrap items-center gap-3">
-            <div className="seg" role="group" aria-label="Tipo de reserva">
-              <SegPill />
-              {MODES.map(([k, l]) => (
-                <button key={k} aria-pressed={hitl.mode === k} onClick={() => onMode(k)}>
-                  {l}
-                </button>
-              ))}
-            </div>
+            <Seg value={hitl.mode} onChange={onMode} options={MODES} ariaLabel="Tipo de reserva" />
             <button className="b1" onClick={() => onPrepare(hitl.mode)}>
               Preparar reserva
               <ArrowRight size={14} />

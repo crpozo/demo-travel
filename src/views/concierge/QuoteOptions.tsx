@@ -1,4 +1,5 @@
 /* Propuesta dentro del chat: vuelos y hoteles elegibles, totales y pie de reserva. */
+import { Stagger, StaggerItem } from "@/components/ui/motion";
 import type { ReactNode } from "react";
 import { Plane } from "@/components/ui/icons";
 import { ParBadge, Status } from "@/components/ui/primitives";
@@ -121,9 +122,17 @@ export function QuoteOptions({ r, id, cur, sel, extras, hitl, pnr, adv, client: 
       )}
       <div className={adv ? "" : "px-2"}>
         {!adv && <div className="px-3 pt-2 text-xs mut">Elige tu vuelo</div>}
-        {r.flights.map((f, i) => row("f", i, f.air, `${f.tag} · ${f.hora} · ${f.esc ? f.esc + " escala" + (f.esc > 1 ? "s" : "") : "directo"} · ${durTxt(f.dur)}`, fItem(i)))}
+        <Stagger>
+          {r.flights.map((f, i) => (
+            <StaggerItem key={"f" + i}>{row("f", i, f.air, `${f.tag} · ${f.hora} · ${f.esc ? f.esc + " escala" + (f.esc > 1 ? "s" : "") : "directo"} · ${durTxt(f.dur)}`, fItem(i))}</StaggerItem>
+          ))}
+        </Stagger>
         {!adv && <div className="px-3 pt-3 text-xs mut">Elige tu hotel</div>}
-        {r.hotels.map((h, i) => row("h", i, h.n, `${h.st} estrellas · ${h.perk}`, hItem(i)))}
+        <Stagger>
+          {r.hotels.map((h, i) => (
+            <StaggerItem key={"h" + i}>{row("h", i, h.n, `${h.st} estrellas · ${h.perk}`, hItem(i))}</StaggerItem>
+          ))}
+        </Stagger>
         {isCur && extras.length > 0 && (
           <>
             <div className="px-3 pt-3 pb-1 text-xs mut bt">Mejoras elegidas en 3D</div>

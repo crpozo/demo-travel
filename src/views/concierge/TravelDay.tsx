@@ -1,4 +1,5 @@
 /* Día de salida: vista previa móvil que recibe el viajero. */
+import { Stagger, StaggerItem } from "@/components/ui/motion";
 import type { ReactNode } from "react";
 import { ArrowRight, Check, Plane } from "@/components/ui/icons";
 import { Dot } from "@/components/ui/primitives";
@@ -50,6 +51,8 @@ export function TravelDay({ m }: { m: DepositReceipt }) {
               {m.dest}
             </div>
           </div>
+          <Stagger>
+          <StaggerItem>
           <Row icon={<Plane size={12} />} t={m.air || "Vuelo"}>
             <div className="flex items-end justify-between mt-1">
               <div>
@@ -66,6 +69,8 @@ export function TravelDay({ m }: { m: DepositReceipt }) {
               </div>
             </div>
           </Row>
+          </StaggerItem>
+          <StaggerItem>
           <Row icon={<Check size={12} />} t={cruise ? "Check-in del crucero" : "Check-in del hotel"}>
             <div className="flex items-baseline justify-between mt-1">
               <span className="nm text-base">{chk}</span>
@@ -74,6 +79,8 @@ export function TravelDay({ m }: { m: DepositReceipt }) {
               </span>
             </div>
           </Row>
+          </StaggerItem>
+          <StaggerItem>
           <Row icon={<ArrowRight size={12} />} t="Traslado VIP">
             <div className="text-sm mt-0.5">
               {"Te recogemos a las "}
@@ -81,6 +88,8 @@ export function TravelDay({ m }: { m: DepositReceipt }) {
             </div>
             <div className="text-xs mut">Conductor y placa llegan por WhatsApp</div>
           </Row>
+          </StaggerItem>
+          </Stagger>
           <div className="px-3 py-2.5 bt">
             <div className="flex items-start gap-2 text-xs">
               <span className="mt-1">

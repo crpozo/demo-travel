@@ -1,13 +1,51 @@
+import { useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { DEST } from "@/data/seed";
 import { durTxt, fmt } from "@/lib/format";
-import { Cube, MessageSquare } from "@/components/ui/icons";
-import { Status, type CSSVars } from "@/components/ui/primitives";
+import { ChevronDown, Cube, Hourglass, MessageSquare, TrendingDown } from "@/components/ui/icons";
+import { ITEM, SPRING_SOFT } from "@/components/ui/motion";
+import { Status } from "@/components/ui/primitives";
 import { EXPLORE, type ExplorePkg } from "./catalog";
+
+/** Señal proactiva de la tarjeta (solo en algunas opciones): bajada de precio o poca disponibilidad. */
+function signal(o: ExplorePkg): { kind: "drop" | "scarce"; text: string } | null {
+  const txt = o.hotel.n + " " + o.hotel.perk;
+  if (o.k === "crucero" && /balc/i.test(txt)) return { kind: "scarce", text: "Últimas 2 suites con balcón" };
+  if (o.hotel.parity === "undercut" || DEST[o.k].trend === "baja") return { kind: "drop", text: `Bajó ${fmt(Math.max(40, Math.round((o.tot * 0.028) / 2) * 2))} esta semana` };
+  if (/villa|yate/i.test(txt)) return { kind: "scarce", text: /yate/i.test(txt) ? "Quedan 3 cabinas en esta salida" : "Últimas 2 villas en estas fechas" };
+  return null;
+}
+
+type AskId = "ninos" | "traslado" | "cambios";
+const ASKS: [AskId, string][] = [
+  ["ninos", "¿Es ideal para niños?"],
+  ["traslado", "¿Incluye traslado desde el aeropuerto?"],
+  ["cambios", "¿Qué pasa si llueve o cambia mi vuelo?"],
+];
+
+/** Respuesta inmediata con los datos reales del paquete. */
+function answer(id: AskId, o: ExplorePkg): string {
+  const cruise = o.k === "crucero",
+    txt = o.hotel.n + " " + o.hotel.perk,
+    kids = /niñ|famil|parque|club|cocina/i.test(txt);
+  if (id === "ninos") {
+    const alt = DEST[o.k].hot.find((h) => /niñ|famil|parque|club/i.test(h[0] + " " + h[3]) && h[0] !== o.hotel.n);
+    const who = o.r.ni ? `Viajan ${o.r.ni} niño${o.r.ni > 1 ? "s" : ""}: ` : "";
+    if (cruise) return `${who}Sí. El barco tiene club infantil por edades, piscina familiar y menú para niños; ${o.hotel.n} permite cabinas comunicadas.`;
+    if (kids) return `${who}Sí. ${o.hotel.n} es de ${o.hotel.st} estrellas y destaca por: ${o.hotel.perk.toLowerCase()}. Vuelo ${o.flight.esc ? "con " + o.flight.esc + " escala" : "directo"} de ${durTxt(o.flight.dur)}, llevadero para los pequeños.`;
+    return `${who}Está pensado más para adultos y parejas (${o.hotel.perk.toLowerCase()}).${alt ? ` Para ir con niños te conviene ${alt[0]}: ${alt[3].toLowerCase()}.` : ""}`;
+  }
+  if (id === "traslado") {
+    const t = o.items.find((l) => l.kind === "traslados");
+    if (!t) return `Este paquete no lleva traslado; tu asesor lo añade al armar la reserva.`;
+    return `Sí. ${cruise ? "Traslado aeropuerto–puerto de ida y vuelta" : "Traslado aeropuerto–hotel de ida y vuelta"} con ${t.supplier}, ya incluido en el total (${fmt(t.sellPrice)} para ${o.r.ad + o.r.ni} viajeros).`;
+  }
+  const seg = o.items.find((l) => l.kind === "seguro");
+  return `Puedes cancelar gratis hasta ${o.par.cancel} días antes. Si ${o.flight.air} cambia tu vuelo, tu asesor te reubica sin costo${seg ? ` y el seguro de ${seg.supplier} cubre la noche extra` : ""}. ${o.r.mes} ${o.inSeason ? "es la mejor época: poca lluvia" : "puede traer lluvias por la tarde"}${cruise ? "; el barco ajusta escalas si hay mal tiempo." : "; las actividades al aire libre se reprograman sin recargo."}`;
+}
 
 interface Props {
   o: ExplorePkg;
-  /** Posición en la grilla (escalona la entrada). */
-  i: number;
   /** Marcada para comparar. */
   on: boolean;
   /** Ya hay 3 marcadas y esta no es una de ellas. */
@@ -18,10 +56,20 @@ interface Props {
 }
 
 /** Tarjeta de una opción de viaje en los resultados. */
-export function ResultCard({ o, i, on, compareDisabled, onToggle, onArmar, on3D }: Props) {
+export function ResultCard({ o, on, compareDisabled, onToggle, onArmar, on3D }: Props) {
   const save = o.par.ota - o.par.mv;
+  const sig = signal(o);
+  const [open, setOpen] = useState(false);
+  const [ask, setAsk] = useState<AskId | null>(null);
+  const cruise = o.k === "crucero";
   return (
-    <article style={{ "--i": i, boxShadow: on ? "inset 0 0 0 1px #14140F" : "none" } as CSSVars} className="sf bd rounded-lg p-4 flex flex-col gap-3">
+    <motion.article variants={ITEM} style={{ boxShadow: on ? "inset 0 0 0 1px #14140F" : "none" }} className="sf bd rounded-lg p-4 flex flex-col gap-3">
+      {sig && (
+        <div className="inline-flex items-center gap-1.5 self-start rounded-full px-2 py-0.5 text-xs font-medium sb" style={{ border: "1px solid #D2D2C8", color: sig.kind === "drop" ? "#0B7A55" : "#8A5A00" }}>
+          {sig.kind === "drop" ? <TrendingDown size={12} /> : <Hourglass size={12} />}
+          {sig.text}
+        </div>
+      )}
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="text-xs mut">
@@ -87,6 +135,34 @@ export function ResultCard({ o, i, on, compareDisabled, onToggle, onArmar, on3D 
           {o.over && <Status k="warn">Sobre tu tope</Status>}
         </div>
       </div>
+      <div className="bt pt-2 -mb-1">
+        <button className="w-full flex items-center justify-between gap-2 text-sm font-medium py-1 hv rounded" aria-expanded={open} onClick={() => setOpen((x) => !x)}>
+          {cruise ? "Preguntar sobre este crucero" : "Preguntar sobre esta propiedad"}
+          <motion.span animate={{ rotate: open ? 180 : 0 }} transition={SPRING_SOFT} className="mut inline-flex">
+            <ChevronDown size={15} />
+          </motion.span>
+        </button>
+        <AnimatePresence initial={false}>
+          {open && (
+            <motion.div key="ask" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={SPRING_SOFT} style={{ overflow: "hidden" }}>
+              <div className="flex flex-col gap-1.5 pt-2 pb-1">
+                {ASKS.map(([id, q]) => (
+                  <button key={id} aria-pressed={ask === id} onClick={() => setAsk(id)} className={"text-left text-xs rounded-md px-2.5 py-1.5 bd " + (ask === id ? "sb font-medium" : "sf hv")}>
+                    {q}
+                  </button>
+                ))}
+                <AnimatePresence mode="wait" initial={false}>
+                  {ask && (
+                    <motion.p key={ask} role="status" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }} className="text-xs mt-1 rounded-md px-2.5 py-2 sb" style={{ lineHeight: 1.5 }}>
+                      {answer(ask, o)}
+                    </motion.p>
+                  )}
+                </AnimatePresence>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
       <div className="flex flex-wrap gap-2">
         <button className="b1 flex-1 justify-center" onClick={onArmar}>
           <MessageSquare size={14} />
@@ -99,6 +175,6 @@ export function ResultCard({ o, i, on, compareDisabled, onToggle, onArmar, on3D 
           </button>
         )}
       </div>
-    </article>
+    </motion.article>
   );
 }

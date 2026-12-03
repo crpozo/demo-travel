@@ -1,5 +1,6 @@
 /* Concierge IA: chat con el viajero, propuesta editable y reserva con aprobación del asesor. */
 import { useEffect, useRef, useState, type KeyboardEvent, type SetStateAction } from "react";
+import { AnimatePresence } from "framer-motion";
 import { ArrowRight, CornerDownLeft, Lock, Send } from "@/components/ui/icons";
 import { Status } from "@/components/ui/primitives";
 import { DEST } from "@/data/seed";
@@ -14,6 +15,7 @@ import { BoardingPass } from "./concierge/BoardingPass";
 import { HOLD_H, SLASH, expiry, type SlashCommand } from "./concierge/constants";
 import { QuoteOptions } from "./concierge/QuoteOptions";
 import { TravelDay } from "./concierge/TravelDay";
+import { Welcome } from "./concierge/Welcome";
 import type { ApprovalFlow, Audience, BookingMode, ChatMessage, ChatMessageInput, Selection } from "./concierge/types";
 
 const SEL0: Selection = { f: 2, h: 1 };
@@ -230,6 +232,10 @@ export function ConciergeView() {
     />
   ) : null;
   const myTrips = s.trips.filter((t) => t.clientId === c.id);
+  // Bienvenida: mientras el viajero no ha escrito ni hay propuesta, el saludo va en la tarjeta editorial.
+  const started = msgs.some((m) => m.k !== "a" && m.k !== "sys");
+  const welcome = !adv && !started && !busy && msgs.length > 0 && msgs[0].k === "a";
+  const greeting = msgs[0]?.k === "a" ? msgs[0].text : "";
   return (
     <div className="g2 min-h-full">
       <div className="flex flex-col min-h-0" style={{ height: "calc(100vh - 48px)" }}>
@@ -262,7 +268,8 @@ export function ConciergeView() {
           {adv && <Status k={aiOn ? "act" : "off"}>{aiOn ? "IA en vivo" : "Respuestas de guion"}</Status>}
         </div>
         <div ref={scRef} className="chat cq flex-1 overflow-y-auto scr px-6 py-5 flex flex-col gap-3 cv">
-          {msgs.map((m) =>
+          <AnimatePresence initial={false}>{welcome && <Welcome key={"w-" + c.id + rk} c={c} greeting={greeting} starts={chips} onStart={(q) => void ask(q)} />}</AnimatePresence>
+          {(welcome ? [] : msgs).map((m) =>
             m.k === "u" ? (
               <div key={m.id} className="fi self-end inkbg rounded-lg px-3.5 py-2.5 text-sm" style={{ maxWidth: "75%" }}>
                 {m.text}
@@ -297,7 +304,7 @@ export function ConciergeView() {
           )}
           {busy && <div className="self-start text-xs mut px-1">El agente está trabajando…</div>}
         </div>
-        {chips.length > 0 && (
+        {chips.length > 0 && !welcome && (
           <div className="px-6 pt-3 flex flex-wrap gap-2 cv bt">
             {chips.map((x) => (
               <button key={x} className="b2" style={{ fontSize: 12.5 }} onClick={() => ask(x)}>

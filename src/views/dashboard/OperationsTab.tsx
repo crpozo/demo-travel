@@ -3,7 +3,7 @@ import { Suspense, lazy, useCallback, useRef, useState } from "react";
 import type { MapBounds, MapPoint } from "@/components/map/TravelMap3D";
 import type { CSSVars } from "@/components/ui/primitives";
 import { Dot, MetricStrip, Status } from "@/components/ui/primitives";
-import { SegPill } from "@/components/ui/SegmentedControl";
+import { Seg } from "@/components/ui/SegmentedControl";
 import { DEST, ORDER, SEM, ST } from "@/data/seed";
 import { clientOf, route, sum, tMargin, tTotal } from "@/lib/agency";
 import { fmt, pct0, pct1 } from "@/lib/format";
@@ -107,14 +107,7 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
                 {"Viajes "}
                 <span className="tn mut font-normal">{trips.length}</span>
               </span>
-              <div className="seg shrink-0" role="group" aria-label="Filtrar por estado">
-                <SegPill />
-                {FILTERS.map(([k, l]) => (
-                  <button key={k} aria-pressed={flt === k} onClick={() => setFlt(k)}>
-                    {l}
-                  </button>
-                ))}
-              </div>
+              <Seg value={flt} onChange={setFlt} options={FILTERS} ariaLabel="Filtrar por estado" className="shrink-0" />
             </div>
             <ul className="stg flex-1 min-h-0 overflow-y-auto scr dv" onMouseLeave={() => setHoverS(null)}>
               {trips.length === 0 && <li className="px-4 py-6 text-sm mut">Sin viajes en este estado.</li>}
@@ -172,18 +165,15 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
               <TravelMap3D points={points} activeId={open} hoverId={hover} onHover={(id) => setHover(id, "map")} onPick={pick} fit={REGION[scope]} fitKey={fitKey} ariaLabel="Mapa de rutas desde Quito" />
             </Suspense>
             <div className="absolute flex gap-2" style={{ top: 12, right: 12 }}>
-              <div className="seg" role="group" aria-label="Encuadre">
-                <SegPill />
-                {SCOPES.map(([k, l]) => (
-                  <button key={k} aria-pressed={scope === k} onClick={() => {
-                      setScope(k);
-                      setFitN((n) => n + 1);
-                    }}
-                  >
-                    {l}
-                  </button>
-                ))}
-              </div>
+              <Seg
+                value={scope}
+                onChange={(k) => {
+                  setScope(k);
+                  setFitN((n) => n + 1);
+                }}
+                options={SCOPES}
+                ariaLabel="Encuadre"
+              />
             </div>
             <div className="absolute flex flex-wrap gap-3 px-3 py-2 rounded-md" style={{ left: 12, bottom: 12, maxWidth: "calc(100% - 76px)", rowGap: 4, background: "rgba(255,255,255,.92)", border: "1px solid #D2D2C8" }}>
               {ORDER.map((k) => (

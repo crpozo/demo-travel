@@ -7,7 +7,7 @@ import { nextPnr, route } from "@/lib/agency";
 import { useAgency } from "@/store/useAgencyStore";
 import { ArrowRight, Send } from "@/components/ui/icons";
 import { Dot, MetricStrip, Status, TripStatus } from "@/components/ui/primitives";
-import { SegPill } from "@/components/ui/SegmentedControl";
+import { Seg } from "@/components/ui/SegmentedControl";
 import { SplitFlap } from "@/components/ui/SplitFlapText";
 import { FLIGHTS, FLIGHT_KEYS, SCAN_NAMES, type FlightKey } from "./kiosk/data";
 import { QR } from "./kiosk/QR";
@@ -126,27 +126,20 @@ export function KioskView() {
         <div className="px-6 py-5 md:px-8 flex flex-col items-center gap-4 cv">
           <div className="w-full flex flex-wrap items-center justify-between gap-3" style={{ maxWidth: 420 }}>
             <span className="lbl">Estado del vuelo para la demo</span>
-            <div className="seg" role="group" aria-label="Estado del vuelo">
-              <SegPill />
-              {FLIGHT_KEYS.map((k) => (
-                <button key={k} aria-pressed={fk === k} onClick={() => pickFlight(k)}>
-                  {FLIGHTS[k].tab}
-                </button>
-              ))}
-            </div>
+            <Seg value={fk} onChange={pickFlight} options={FLIGHT_KEYS.map((k) => [k, FLIGHTS[k].tab] as const)} ariaLabel="Estado del vuelo" />
           </div>
           <div className="w-full" style={{ maxWidth: 380 }}>
             <div className="flex flex-col overflow-hidden" style={{ aspectRatio: "9 / 16", background: "#FFFFFF", border: "10px solid #14140F", borderRadius: 22 }}>
               <div className="px-5 py-3 flex items-center justify-between inkbg" style={{ borderRadius: 0 }}>
                 <div>
-                  <div className="text-xs" style={{ opacity: 0.7 }}>
+                  <div className="text-xs" style={{ color: "#D6D6CE" }}>
                     Mariscal Sucre · Quito
                   </div>
                   <div className="text-sm font-semibold">Terminal internacional · Salidas</div>
                 </div>
                 <div className="text-right">
                   <div className="nm text-xl">{clock}</div>
-                  <div className="text-xs" style={{ opacity: 0.7 }}>
+                  <div className="text-xs" style={{ color: "#D6D6CE" }}>
                     Hora de Quito
                   </div>
                 </div>

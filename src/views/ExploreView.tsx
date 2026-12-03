@@ -10,7 +10,9 @@ import { AN } from "@/components/ui/AnimatedNumber";
 import type { MapPoint } from "@/components/map/TravelMap3D";
 import { Cube, MessageSquare, Search, X } from "@/components/ui/icons";
 import { Status, Stepper } from "@/components/ui/primitives";
-import { SegPill } from "@/components/ui/SegmentedControl";
+import { AnimatePresence, motion } from "framer-motion";
+import { Pill, SPRING_SOFT, Stagger } from "@/components/ui/motion";
+import { Seg } from "@/components/ui/SegmentedControl";
 import { EXKEYS, EXPLORE, PROFILES, QUICK, STYLES, explorePkg, parseExplore, type ExploreFilters, type ExplorePkg } from "./explore/catalog";
 import { ComparePanel } from "./explore/ComparePanel";
 import { ResultCard } from "./explore/ResultCard";
@@ -132,6 +134,7 @@ export function ExploreView() {
               : `Todas permiten cancelar gratis hasta ${pick.par.cancel} días antes.`
         }`
       : null;
+  const barOn = cmp.length > 0 && !showCmp;
   const monthOptions = MESES.map((m) => {
     const M = m[0].toUpperCase() + m.slice(1);
     return (
@@ -158,8 +161,9 @@ export function ExploreView() {
         <div className="mt-5 bd rounded-lg overflow-hidden" style={{ maxWidth: 980 }}>
           <div className="flex bb sb">
             {MODES.map(([k, l]) => (
-              <button key={k} role="tab" aria-selected={mode === k} onClick={() => setMode(k)} className={"px-4 py-2.5 text-sm " + (mode === k ? "sf font-semibold ink" : "mut hv")} style={mode === k ? { boxShadow: "inset 0 -2px 0 #14140F" } : undefined}>
+              <button key={k} role="tab" aria-selected={mode === k} onClick={() => setMode(k)} className={"relative px-4 py-2.5 text-sm " + (mode === k ? "sf font-semibold ink" : "mut hv")}>
                 {l}
+                {mode === k && <Pill id="x-mode" className="modepill" />}
               </button>
             ))}
           </div>
@@ -271,14 +275,7 @@ export function ExploreView() {
                   +
                 </button>
               </span>
-              <div className="seg" role="group" aria-label="Estilo">
-                <SegPill />
-                {STYLES.map(([k, l]) => (
-                  <button key={k} aria-pressed={F.style === k && !F.hint} onClick={() => set({ style: k, hint: null })} style={{ padding: "3px 10px" }}>
-                    {l}
-                  </button>
-                ))}
-              </div>
+              <Seg ariaLabel="Estilo" value={F.hint ? null : F.style} onChange={(k) => set({ style: k, hint: null })} options={STYLES} buttonStyle={{ padding: "3px 10px" }} />
               {F.hint && (
                 <span className="inline-flex items-center gap-1.5 bd rounded-full pl-2.5 pr-1 py-0.5 sb">
                   En yate
@@ -341,14 +338,7 @@ export function ExploreView() {
               <Stepper label="Niños" value={F.ni} min={0} max={4} onChange={(v) => set({ ni: v })} />
               <div className="flex items-center justify-between gap-3">
                 <span className="text-sm">Estilo</span>
-                <div className="seg" role="group" aria-label="Estilo del viaje">
-                  <SegPill />
-                  {STYLES.map(([k, l]) => (
-                    <button key={k} aria-pressed={F.style === k && !F.hint} onClick={() => set({ style: k, hint: null })}>
-                      {l}
-                    </button>
-                  ))}
-                </div>
+                <Seg ariaLabel="Estilo del viaje" value={F.hint ? null : F.style} onChange={(k) => set({ style: k, hint: null })} options={STYLES} />
               </div>
             </div>
             <div className="flex items-end justify-between gap-3 bt pt-3">
@@ -398,51 +388,54 @@ export function ExploreView() {
             <span className="text-xs mut">Marca 2 o 3 para compararlas</span>
           </div>
           {showCmp && chosen.length >= 2 && <ComparePanel key={"cmp" + cmpN} chosen={chosen} summary={aiTxt || tpl} cheapest={cheapest} mostSave={mostSave} flex={flex} fastest={fastest} fitFor={fitFor} onClose={() => setShowCmp(false)} />}
-          <div key={JSON.stringify([F.dest, F.tag, F.style, F.ad, F.ni, F.mes, !!F.hint])} className="stg grid gap-3 xgrid">
-            {opts.map((o, i) => {
+          <Stagger key={JSON.stringify([F.dest, F.tag, F.style, F.ad, F.ni, F.mes, !!F.hint])} className="grid gap-3 xgrid">
+            {opts.map((o) => {
               const on = cmp.includes(o.id);
-              return <ResultCard key={o.id} o={o} i={i} on={on} compareDisabled={!on && cmp.length >= 3} onToggle={() => toggle(o.id)} onArmar={() => armar(o, F, pid)} on3D={() => go3D(dispatch, go, o.k)} />;
+              return <ResultCard key={o.id} o={o} on={on} compareDisabled={!on && cmp.length >= 3} onToggle={() => toggle(o.id)} onArmar={() => armar(o, F, pid)} on3D={() => go3D(dispatch, go, o.k)} />;
             })}
-          </div>
-          <p className="text-xs mut mt-3" style={{ paddingBottom: cmp.length ? 72 : 0 }}>
+          </Stagger>
+          <p className={"text-xs mut mt-3 " + (barOn ? "pb-24" : "")}>
             Precios de ejemplo por persona con vuelo desde Quito, hotel, traslados y seguro.
           </p>
         </section>
       </div>
-      {cmp.length > 0 && (
-        <div className="sticky bottom-0 z-10 fi" style={{ padding: "0 24px 16px" }}>
-          <div className="inkbg rounded-lg px-4 py-3 flex flex-wrap items-center justify-between gap-3" style={{ maxWidth: 760, margin: "0 auto" }}>
-            <span className="text-sm">
-              <span className="tn">{cmp.length}</span>
-              {" de 3 seleccionadas"}
-              {cmp.length < 2 ? " · marca una más" : ""}
-            </span>
-            <div className="flex gap-2">
-              <button
-                className="b2"
-                style={{ background: "transparent", color: "#FAFAF5", borderColor: "rgba(250,250,245,.35)" }}
-                onClick={() => {
-                  setCmp([]);
-                  setShowCmp(false);
-                }}
-              >
-                Limpiar
-              </button>
-              <button
-                className="b2"
-                style={{ color: "#14140F" }}
-                disabled={cmp.length < 2}
-                onClick={() => {
-                  void compare();
-                  scrollToResults(30);
-                }}
-              >
-                Comparar con IA
-              </button>
+      {/* Barra flotante: aparece al marcar opciones y se retira al abrir la comparativa para no taparla. */}
+      <AnimatePresence>
+        {barOn && (
+          <motion.div key="cmpbar" className="sticky bottom-0 z-10" style={{ padding: "0 24px 16px", pointerEvents: "none" }} initial={{ y: 90, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 90, opacity: 0, transition: { duration: 0.18, ease: "easeIn" } }} transition={SPRING_SOFT}>
+            <div className="inkbg rounded-lg px-4 py-3 flex flex-wrap items-center justify-between gap-3" style={{ maxWidth: 760, margin: "0 auto", pointerEvents: "auto", boxShadow: "0 14px 34px -16px rgba(20,20,15,.5)" }}>
+              <span className="text-sm">
+                <span className="tn">{cmp.length}</span>
+                {" de 3 seleccionadas"}
+                {cmp.length < 2 ? " · marca una más" : ""}
+              </span>
+              <div className="flex gap-2">
+                <button
+                  className="b2"
+                  style={{ background: "transparent", color: "#FAFAF5", borderColor: "rgba(250,250,245,.35)" }}
+                  onClick={() => {
+                    setCmp([]);
+                    setShowCmp(false);
+                  }}
+                >
+                  Limpiar
+                </button>
+                <button
+                  className="b2"
+                  style={{ color: "#14140F" }}
+                  disabled={cmp.length < 2}
+                  onClick={() => {
+                    void compare();
+                    scrollToResults(30);
+                  }}
+                >
+                  Comparar con IA
+                </button>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

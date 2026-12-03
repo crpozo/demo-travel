@@ -46,6 +46,10 @@ export const Lock = mk(L.Lock, "Lock");
 export const CreditCard = mk(L.CreditCard, "CreditCard");
 export const Phone = mk(L.Phone, "Phone");
 export const Plane = mk(L.Plane, "Plane");
+export const ChevronDown = mk(L.ChevronDown, "ChevronDown");
+export const TrendingDown = mk(L.TrendingDown, "TrendingDown");
+export const Hourglass = mk(L.Hourglass, "Hourglass");
+export const Plus = mk(L.Plus, "Plus");
 
 /** Tótem vertical del kiosco (no existe en lucide con esta proporción 9:16). */
 export const Monitor: IconType = ({ size = 16, className = "", color, strokeWidth = 1.75, style }) => (

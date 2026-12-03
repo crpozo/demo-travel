@@ -9,7 +9,7 @@ import { useAgency, useAgencyStore } from "@/store/useAgencyStore";
 import { AN } from "@/components/ui/AnimatedNumber";
 import { Check, MessageSquare } from "@/components/ui/icons";
 import { Stepper } from "@/components/ui/primitives";
-import { SegPill } from "@/components/ui/SegmentedControl";
+import { Seg } from "@/components/ui/SegmentedControl";
 import { EXPLODED_POSE, PRESETS, ZONE_POSE, cabinPose, deckPose, galStopPose, type CamPose } from "@/scenes3d/poses";
 import { SCENES, explorePkg, type ExploreFilters, type SceneKey } from "@/views/explore/catalog";
 import { useArmar } from "@/views/explore/useArmar";
@@ -164,14 +164,7 @@ export default function Explore3DView() {
   return (
     <div>
       <div className="px-6 md:px-8 py-3 sf bb flex flex-wrap items-center justify-between gap-3">
-        <div className="seg" role="tablist" aria-label="Experiencia 3D">
-          <SegPill />
-          {SCENE_KEYS.map((k) => (
-            <button key={k} role="tab" aria-selected={scene === k} aria-pressed={scene === k} onClick={() => dispatch({ type: "UI", ui: { scene: k, sceneDest: SCENES[k].dest } })} style={{ padding: "7px 14px" }}>
-              {SCENES[k].n}
-            </button>
-          ))}
-        </div>
+        <Seg tabs ariaLabel="Experiencia 3D" value={scene} onChange={(k) => dispatch({ type: "UI", ui: { scene: k, sceneDest: SCENES[k].dest } })} options={SCENE_KEYS.map((k) => [k, SCENES[k].n] as const)} buttonStyle={{ padding: "7px 14px" }} />
       </div>
       <div className="p-6 md:p-8 x3d">
         <div className="flex flex-col gap-4 min-w-0">
@@ -192,14 +185,7 @@ export default function Explore3DView() {
                   Reiniciar
                 </button>
               </div>
-              <div className="seg ml-auto" role="group" aria-label="Ambiente">
-                <SegPill />
-                {AMBS.map(([k, l]) => (
-                  <button key={k} aria-pressed={amb === k} onClick={() => setAmb(k)}>
-                    {l}
-                  </button>
-                ))}
-              </div>
+              <Seg className="ml-auto" ariaLabel="Ambiente" value={amb} onChange={setAmb} options={AMBS} />
             </div>
             <div className={"s3d amb-" + amb} aria-label={`Maqueta 3D de ${SCENES[scene].n}. Arrastra para girar.`} role="application">
               <Suspense fallback={<div className="absolute inset-0 flex items-center justify-center text-sm mut">Preparando la maqueta 3D…</div>}>
@@ -252,24 +238,10 @@ export default function Explore3DView() {
             <Stepper label="Adultos" value={F.ad} min={1} max={6} onChange={(v) => setF((f) => ({ ...f, ad: v }))} />
             <Stepper label={"Niños"} value={F.ni} min={0} max={4} onChange={(v) => setF((f) => ({ ...f, ni: v }))} />
             {scene === "galapagos" && (
-              <div className="seg mt-1" role="group" aria-label="Cabina del yate">
-                <SegPill />
-                {GAL_CABINS.map(([k, l]) => (
-                  <button key={k} aria-pressed={galCab === k} onClick={() => setGalCab(k)}>
-                    {l.replace("Cabina ", "")}
-                  </button>
-                ))}
-              </div>
+              <Seg className="mt-1" ariaLabel="Cabina del yate" value={galCab} onChange={setGalCab} options={GAL_CABINS.map(([k, l]) => [k, l.replace("Cabina ", "")] as const)} />
             )}
             {scene === "resort" && (
-              <div className="seg mt-1" role="group" aria-label="Tipo de vista">
-                <SegPill />
-                {VIEWS3.map(([k, l]) => (
-                  <button key={k} aria-pressed={view === k} onClick={() => setView(k)}>
-                    {l}
-                  </button>
-                ))}
-              </div>
+              <Seg className="mt-1" ariaLabel="Tipo de vista" value={view} onChange={setView} options={VIEWS3.map(([k, l]) => [k, l] as const)} />
             )}
             {scene === "crucero" &&
               ADDON_DECKS.map((dk) => (

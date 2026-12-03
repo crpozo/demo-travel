@@ -7,7 +7,7 @@ import { useAgency } from "@/store/useAgencyStore";
 import { AN } from "@/components/ui/AnimatedNumber";
 import { Check, Search, X } from "@/components/ui/icons";
 import { Bar, Dot, MetricStrip, Status } from "@/components/ui/primitives";
-import { SegPill } from "@/components/ui/SegmentedControl";
+import { Seg } from "@/components/ui/SegmentedControl";
 import { CashChart } from "./payments/CashChart";
 
 type TxFilter = "all" | TxStatus;
@@ -70,14 +70,7 @@ export function PaymentsTab() {
       />
       <div className="p-6 flex flex-col gap-5">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="seg" role="group" aria-label="Filtro">
-            <SegPill />
-            {FILTERS.map(([k, l]) => (
-              <button key={k} aria-pressed={f === k} onClick={() => setF(k)}>
-                {l}
-              </button>
-            ))}
-          </div>
+          <Seg value={f} onChange={setF} options={FILTERS} ariaLabel="Filtro" />
           {payPnr && (
             <button className="b2" style={{ padding: "4px 10px", fontSize: 12 }} onClick={() => dispatch({ type: "UI", ui: { payPnr: null } })} aria-label="Quitar filtro de viaje">
               {"Viaje "}
