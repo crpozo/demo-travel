@@ -14,7 +14,10 @@ import type { CamPose, Vec3 } from "./poses";
 export type SeaTone = "caribe" | "turquesa";
 
 interface AmbSpec {
+  /** Horizonte: también es el color de la niebla, para que el mar se funda con el cielo. */
   sky: string;
+  /** Cénit del cielo. */
+  top: string;
   sun: string;
   sunI: number;
   sunPos: Vec3;
@@ -27,20 +30,38 @@ interface AmbSpec {
 }
 
 const AMB: Record<Amb, AmbSpec> = {
-  dia: { sky: "#DCE8EA", sun: "#FFF3DE", sunI: 2.5, sunPos: [9, 15, 8], hemiSky: "#F3F8F8", hemiGround: "#BDB8A6", hemiI: 0.95, env: 0.55, night: 0, sea: { caribe: "#7DB2BC", turquesa: "#5CB7BB" } },
-  atardecer: { sky: "#F1D7BE", sun: "#FFAE6C", sunI: 2.1, sunPos: [-15, 4.4, 7], hemiSky: "#F6DBC4", hemiGround: "#A38C7E", hemiI: 0.6, env: 0.4, night: 0.32, sea: { caribe: "#9AA3A8", turquesa: "#86ABA8" } },
-  noche: { sky: "#131822", sun: "#9FB6DC", sunI: 0.5, sunPos: [-7, 11, -9], hemiSky: "#2B3652", hemiGround: "#11141B", hemiI: 0.38, env: 0.1, night: 1, sea: { caribe: "#15263A", turquesa: "#12303F" } },
+  dia: { sky: "#E4EDEF", top: "#B7D0DC", sun: "#FFF3DE", sunI: 2.5, sunPos: [9, 15, 8], hemiSky: "#F3F8F8", hemiGround: "#BDB8A6", hemiI: 0.95, env: 0.55, night: 0, sea: { caribe: "#7DB2BC", turquesa: "#5CB7BB" } },
+  atardecer: { sky: "#F4D7BC", top: "#B9AFA8", sun: "#FFAE6C", sunI: 2.1, sunPos: [-15, 4.4, 7], hemiSky: "#F6DBC4", hemiGround: "#A38C7E", hemiI: 0.6, env: 0.4, night: 0.32, sea: { caribe: "#8FA6AA", turquesa: "#86ABA8" } },
+  noche: { sky: "#1A2130", top: "#06080D", sun: "#9FB6DC", sunI: 0.38, sunPos: [4, 16, -14], hemiSky: "#2B3652", hemiGround: "#11141B", hemiI: 0.38, env: 0.1, night: 1, sea: { caribe: "#15263A", turquesa: "#12303F" } },
 };
 
 /** Luces, cielo y niebla que se interpolan hacia el ambiente elegido. */
-function Atmosphere({ amb, sea, atm, seaMat }: { amb: Amb; sea: SeaTone; atm: { current: Atmos }; seaMat: { current: THREE.MeshStandardMaterial | null } }) {
+/** Cúpula de cielo con degradado cénit → horizonte (sin niebla propia). Sin tone mapping, igual que
+    la niebla (three.js la aplica después del tone mapping): así el horizonte empalma sin franja. */
+const SKY_VS = `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const SKY_FS = `uniform vec3 top; uniform vec3 horizon; varying vec3 vDir;
+void main(){ float h = clamp(vDir.y, 0.0, 1.0); float t = smoothstep(0.02, 0.75, h); gl_FragColor = vec4(mix(horizon, top, t), 1.0);
+#include <colorspace_fragment>
+}`;
+
+function Sky({ uniforms }: { uniforms: { top: { value: THREE.Color }; horizon: { value: THREE.Color } } }) {
+  return (
+    <mesh scale={190} renderOrder={-1} frustumCulled={false}>
+      <sphereGeometry args={[1, 32, 16]} />
+      <shaderMaterial side={THREE.BackSide} depthWrite={false} fog={false} uniforms={uniforms} vertexShader={SKY_VS} fragmentShader={SKY_FS} />
+    </mesh>
+  );
+}
+
+function Atmosphere({ amb, sea, atm, seaMat }: { amb: Amb; sea: SeaTone; atm: { current: Atmos }; seaMat: { current: THREE.MeshPhysicalMaterial | null } }) {
   const scene = useThree((s) => s.scene);
   const sun = useRef<THREE.DirectionalLight>(null);
   const hemi = useRef<THREE.HemisphereLight>(null);
   const first = useRef(true);
+  const sky = useMemo(() => ({ top: { value: new THREE.Color(AMB.dia.top) }, horizon: { value: new THREE.Color(AMB.dia.sky) } }), []);
   const to = useMemo(() => {
     const a = AMB[amb];
-    return { a, sky: new THREE.Color(a.sky), sun: new THREE.Color(a.sun), hs: new THREE.Color(a.hemiSky), hg: new THREE.Color(a.hemiGround), sea: new THREE.Color(a.sea[sea]), pos: new THREE.Vector3(...a.sunPos) };
+    return { a, top: new THREE.Color(a.top), sky: new THREE.Color(a.sky), sun: new THREE.Color(a.sun), hs: new THREE.Color(a.hemiSky), hg: new THREE.Color(a.hemiGround), sea: new THREE.Color(a.sea[sea]), pos: new THREE.Vector3(...a.sunPos) };
   }, [amb, sea]);
   useFrame((_, dt) => {
     const k = first.current || reducedMotion() ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * 2.4);
@@ -49,6 +70,8 @@ function Atmosphere({ amb, sea, atm, seaMat }: { amb: Amb; sea: SeaTone; atm: { 
       fog = scene.fog;
     if (bg instanceof THREE.Color) bg.lerp(to.sky, k);
     if (fog instanceof THREE.Fog && bg instanceof THREE.Color) fog.color.copy(bg);
+    sky.horizon.value.lerp(to.sky, k);
+    sky.top.value.lerp(to.top, k);
     if (sun.current) {
       sun.current.color.lerp(to.sun, k);
       sun.current.intensity += (to.a.sunI - sun.current.intensity) * k;
@@ -66,19 +89,20 @@ function Atmosphere({ amb, sea, atm, seaMat }: { amb: Amb; sea: SeaTone; atm: { 
   return (
     <>
       <color attach="background" args={[AMB.dia.sky]} />
-      <fog attach="fog" args={[AMB.dia.sky, 34, 96]} />
+      <fog attach="fog" args={[AMB.dia.sky, 30, 118]} />
+      <Sky uniforms={sky} />
       <hemisphereLight ref={hemi} args={[AMB.dia.hemiSky, AMB.dia.hemiGround, AMB.dia.hemiI]} />
-      <directionalLight ref={sun} position={AMB.dia.sunPos} intensity={AMB.dia.sunI} color={AMB.dia.sun} castShadow shadow-mapSize={[1536, 1536]} shadow-bias={-0.0004} shadow-normalBias={0.03}>
+      <directionalLight ref={sun} position={AMB.dia.sunPos} intensity={AMB.dia.sunI} color={AMB.dia.sun} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.03} shadow-radius={6}>
         <orthographicCamera attach="shadow-camera" args={[-16, 16, 16, -16, 1, 60]} />
       </directionalLight>
     </>
   );
 }
 
-/** Mar: malla plana con oleaje discreto calculado en cada frame. */
-function Ocean({ matRef }: { matRef: { current: THREE.MeshStandardMaterial | null } }) {
+/** Mar: malla amplia (se pierde en la niebla del horizonte) con oleaje discreto en cada frame. */
+function Ocean({ matRef }: { matRef: { current: THREE.MeshPhysicalMaterial | null } }) {
   const geo = useMemo(() => {
-    const g = new THREE.PlaneGeometry(220, 220, 88, 88);
+    const g = new THREE.PlaneGeometry(420, 420, 120, 120);
     g.rotateX(-Math.PI / 2);
     return g;
   }, []);
@@ -97,7 +121,7 @@ function Ocean({ matRef }: { matRef: { current: THREE.MeshStandardMaterial | nul
   });
   return (
     <mesh geometry={geo} receiveShadow>
-      <meshStandardMaterial ref={matRef} color={AMB.dia.sea.caribe} roughness={0.28} metalness={0.15} envMapIntensity={1.1} />
+      <meshPhysicalMaterial ref={matRef} color={AMB.dia.sea.caribe} roughness={0.26} metalness={0.06} clearcoat={0.7} clearcoatRoughness={0.32} envMapIntensity={1.15} />
     </mesh>
   );
 }
@@ -171,9 +195,9 @@ export interface TravelCanvasProps {
 
 export default function TravelCanvas3D({ amb, pose, poseKey, autoRotate, active, sea = "caribe", children }: TravelCanvasProps) {
   const atm = useRef<Atmos>({ night: 0 });
-  const seaMat = useRef<THREE.MeshStandardMaterial | null>(null);
+  const seaMat = useRef<THREE.MeshPhysicalMaterial | null>(null);
   return (
-    <Canvas shadows dpr={[1, 1.75]} frameloop={active ? "always" : "never"} camera={{ fov: 34, near: 0.5, far: 260, position: pose.pos }} gl={{ antialias: true, powerPreference: "high-performance" }}>
+    <Canvas shadows="soft" dpr={[1, 1.75]} frameloop={active ? "always" : "never"} camera={{ fov: 34, near: 0.5, far: 420, position: pose.pos }} gl={{ antialias: true, powerPreference: "high-performance" }}>
       <AtmosCtx.Provider value={atm}>
         <Atmosphere amb={amb} sea={sea} atm={atm} seaMat={seaMat} />
         <Environment resolution={64} frames={1}>
@@ -183,7 +207,7 @@ export default function TravelCanvas3D({ amb, pose, poseKey, autoRotate, active,
           <Lightformer form="rect" intensity={0.8} color="#DCEBF0" position={[10, 3, -6]} rotation-y={-Math.PI / 2} scale={[10, 5, 1]} />
         </Environment>
         <Ocean matRef={seaMat} />
-        <ContactShadows position={[0, 0.1, 0]} scale={34} resolution={512} blur={2.6} far={5} opacity={0.38} color="#1A232D" />
+        <ContactShadows position={[0, 0.1, 0]} scale={36} resolution={1024} blur={3} far={6} opacity={0.42} color="#1A232D" />
         <Suspense fallback={null}>{children}</Suspense>
         <Rig pose={pose} poseKey={poseKey} autoRotate={autoRotate} />
       </AtmosCtx.Provider>

@@ -51,6 +51,7 @@ El panel lateral "Actividad de agentes" arranca **CERRADO** por defecto en las v
 - MapLibre usa estilos vectoriales públicos **sin token** (CARTO Positron / OpenFreeMap).
 - Fotos: `src/services/pexels.ts` trae un catálogo curado de URLs directas de `images.pexels.com` (`?auto=compress&cs=tinysrgb&w=800`) que funciona sin clave. `VITE_PEXELS_API_KEY` es opcional (búsquedas dinámicas con caché en memoria y `localStorage`); el despliegue no la usa porque quedaría expuesta en el bundle. Las fotos nuevas se revisan una a una antes de añadirlas al catálogo.
 - Three.js / R3F se carga con `React.lazy` + `Suspense` y usa **geometría procedural** (sin archivos `.glb` pesados).
+- Calidad de las escenas 3D: materiales PBR (`Matte`, `Paint`, `Metal`, `GlowMaterial` en `scenes3d/kit.tsx`, nunca planos sin barniz), sombras suaves (`shadows="soft"` + `ContactShadows`), cúpula de cielo con degradado y `<fog>` del color del horizonte sobre un océano amplio que se funde con el cielo en Día, Atardecer y Noche. Las etiquetas (`Hotspot`) van elevadas sobre las estructuras y repartidas para no montarse; los encuadres (`scenes3d/poses.ts`) deben mostrar la escena completa, incluido "Separar cubiertas". El ambiente nunca entra en el cálculo de tarifas.
 - Despliegue: `.github/workflows/deploy.yml` construye en cada push a `main` y publica `dist/` en la rama `gh-pages` (Pages: "Deploy from a branch" → `gh-pages` / root).
 
 ## 5. Verificación obligatoria en cada entrega

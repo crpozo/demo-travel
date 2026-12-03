@@ -6,7 +6,7 @@ import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { reducedMotion } from "@/lib/format";
 import { GAL_STOPS, ISLANDS, type Island } from "@/views/explore3d/data";
-import { C, GlowMaterial, Hotspot, Matte, NightLight, extrudeUp, noise2, smooth } from "./kit";
+import { C, GlowMaterial, Hotspot, Matte, NightLight, Paint, extrudeUp, noise2, smooth } from "./kit";
 import { GAL_ANCHORS, GAL_LEGS, gx, gz, type Vec3 } from "./poses";
 
 type P2 = [number, number];
@@ -53,10 +53,15 @@ function signedDist(x: number, z: number, poly: P2[]): number {
   return inside ? best : -best;
 }
 
-const SHORE = new THREE.Color("#E3D9C0"),
-  LOW = new THREE.Color("#A9A27F"),
-  MID = new THREE.Color("#7C7862"),
-  LAVA = new THREE.Color("#554E48");
+const WET = new THREE.Color("#CDBF9C"),
+  SHORE = new THREE.Color("#EADFC2"),
+  SCRUB = new THREE.Color("#93996C"),
+  MID = new THREE.Color("#6F6B58"),
+  LAVA = new THREE.Color("#433D38"),
+  ASH = new THREE.Color("#5E5650");
+
+/** Ruido fractal (3 octavas) en [0, 1]. */
+const fbm = (x: number, z: number): number => noise2(x, z) * 0.55 + noise2(x * 2.1 + 7, z * 2.1 + 3) * 0.3 + noise2(x * 4.3 + 1, z * 4.3 + 11) * 0.15;
 
 /** Relieve de una isla: campo de alturas a partir de la distancia a la costa, con caldera y ruido. */
 function islandGeo(isl: Island): THREE.BufferGeometry {
@@ -70,7 +75,7 @@ function islandGeo(isl: Island): THREE.BufferGeometry {
     z1 = Math.max(...zs) + pad,
     w = x1 - x0,
     d = z1 - z0,
-    seg = Math.max(26, Math.min(84, Math.round(Math.max(w, d) / 0.1)));
+    seg = Math.max(36, Math.min(120, Math.round(Math.max(w, d) / 0.07)));
   const g = new THREE.PlaneGeometry(w, d, seg, seg);
   g.rotateX(-Math.PI / 2);
   g.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
@@ -94,15 +99,22 @@ function islandGeo(isl: Island): THREE.BufferGeometry {
       y = Math.max(-0.55, s * 0.7);
     } else {
       const u = Math.min(1, s / maxD),
-        rough = 0.72 + 0.5 * noise2(x * 1.7 + 3, z * 1.7 + 9) + 0.16 * noise2(x * 5.1, z * 5.1),
-        caldera = u > 0.8 ? (u - 0.8) * 1.9 : 0;
-      f = Math.max(0, Math.pow(u, 0.9) * rough - caldera);
-      y = 0.03 + smooth(0, 0.16, s) * 0.07 + f * peak;
+        n = fbm(x * 1.3 + 3, z * 1.3 + 9),
+        // Quebradas radiales: crestas de lava que bajan desde la cumbre.
+        ridge = 1 - Math.abs(2 * noise2(x * 2.6 + 5, z * 2.6 + 2) - 1),
+        cone = Math.pow(u, 1.35),
+        caldera = u > 0.82 ? (u - 0.82) * 2.4 : 0;
+      f = Math.max(0, cone * (0.7 + 0.55 * n) + ridge * u * (1 - u) * 0.45 - caldera);
+      y = 0.02 + smooth(0, 0.2, s) * 0.06 + f * peak;
     }
     pos.setY(i, y);
-    if (f < 0.12) c.copy(SHORE).lerp(LOW, f / 0.12);
-    else if (f < 0.55) c.copy(LOW).lerp(MID, (f - 0.12) / 0.43);
-    else c.copy(MID).lerp(LAVA, Math.min(1, (f - 0.55) / 0.4));
+    const v = (noise2(x * 6.5, z * 6.5) - 0.5) * 0.12;
+    if (s <= 0.05) c.copy(WET);
+    else if (f < 0.08) c.copy(WET).lerp(SHORE, smooth(0.05, 0.16, s));
+    else if (f < 0.42) c.copy(SHORE).lerp(SCRUB, smooth(0.08, 0.2, f)).lerp(MID, smooth(0.25, 0.42, f));
+    else c.copy(MID).lerp(LAVA, Math.min(1, (f - 0.42) / 0.38));
+    if (f > 0.72) c.lerp(ASH, smooth(0.72, 1, f) * 0.6);
+    c.offsetHSL(0, 0, v);
     col[i * 3] = c.r;
     col[i * 3 + 1] = c.g;
     col[i * 3 + 2] = c.b;
@@ -116,10 +128,10 @@ const anchor = (i: number, y = 0): THREE.Vector3 => new THREE.Vector3(gx(GAL_ANC
 
 /** Etiqueta de cada parada: [texto, altura del pin]. */
 const PINS: [string, number][] = [
-  ["1 · 5  Baltra", 1.55],
-  ["2  Bartolomé", 0.75],
-  ["3  Santa Cruz", 0.9],
-  ["4  Isabela", 0.9],
+  ["1 · Baltra", 1.2],
+  ["2 · Bartolomé", 1.1],
+  ["3 · Santa Cruz", 1.5],
+  ["4 · Isabela", 1.9],
 ];
 
 function Yacht() {
@@ -136,7 +148,7 @@ function Yacht() {
   return (
     <group scale={1.6}>
       <mesh geometry={hull} position={[0, -0.03, 0]} castShadow>
-        <Matte color={C.white} roughness={0.5} />
+        <Paint />
       </mesh>
       <mesh position={[-0.08, 0.17, 0]} castShadow>
         <boxGeometry args={[0.46, 0.11, 0.2]} />
@@ -254,7 +266,7 @@ export default function GalapagosScene3D({ day, jump, onArrive }: Props) {
     <group>
       {islands.map((isl) => (
         <mesh key={isl.n} geometry={isl.geo} castShadow receiveShadow>
-          <meshStandardMaterial vertexColors roughness={0.92} metalness={0} />
+          <meshStandardMaterial vertexColors roughness={0.94} metalness={0} envMapIntensity={0.6} />
         </mesh>
       ))}
       {arcs.map((g, i) => (
@@ -265,14 +277,14 @@ export default function GalapagosScene3D({ day, jump, onArrive }: Props) {
       {GAL_ANCHORS.slice(0, -1).map((_, i) => (
         <mesh key={"a" + i} position={anchor(i, 0.14).toArray() as Vec3}>
           <cylinderGeometry args={[0.11, 0.11, 0.05, 20]} />
-          <Matte color={i <= day || day === 4 ? C.pick : C.white} />
+          <Paint color={i <= day || day === 4 ? C.pick : C.white} />
         </mesh>
       ))}
       {PINS.map(([label, h], i) => {
         const a = anchor(i, h);
         return (
           <Hotspot key={i} position={[a.x, a.y, a.z]} on={day === i || (i === 0 && day === 4)} onPick={() => jump(i)} label={`Día ${i + 1}: ${GAL_STOPS[i].isla}`}>
-            <span className="tn">{label}</span>
+            {label}
           </Hotspot>
         );
       })}

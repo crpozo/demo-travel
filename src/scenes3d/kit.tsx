@@ -41,14 +41,14 @@ interface GlowProps {
   opacity?: number;
 }
 
-/** Vidrio / agua que emite luz cálida al anochecer. */
+/** Vidrio / agua que emite luz cálida al anochecer (PBR con capa de barniz). */
 export function GlowMaterial({ color = C.glass, glow = C.warm, max = 2.4, base = 0, roughness = 0.25, metalness = 0.1, transparent, opacity }: GlowProps) {
-  const ref = useRef<THREE.MeshStandardMaterial>(null);
+  const ref = useRef<THREE.MeshPhysicalMaterial>(null);
   const atm = useContext(AtmosCtx);
   useFrame(() => {
     if (ref.current) ref.current.emissiveIntensity = base + atm.current.night * max;
   });
-  return <meshStandardMaterial ref={ref} color={color} emissive={glow} emissiveIntensity={base} roughness={roughness} metalness={metalness} transparent={transparent} opacity={opacity} />;
+  return <meshPhysicalMaterial ref={ref} color={color} emissive={glow} emissiveIntensity={base} roughness={roughness} metalness={metalness} clearcoat={0.6} clearcoatRoughness={0.12} envMapIntensity={1.2} transparent={transparent} opacity={opacity} />;
 }
 
 /** Luz puntual cálida que solo existe de noche. */
@@ -61,9 +61,19 @@ export function NightLight({ position, color = C.warm, max = 6, distance = 7 }: 
   return <pointLight ref={ref} position={position} color={color} intensity={0} distance={distance} decay={1.6} />;
 }
 
-/** Material mate de maqueta. */
-export function Matte({ color = C.white, roughness = 0.82 }: { color?: string; roughness?: number }) {
-  return <meshStandardMaterial color={color} roughness={roughness} metalness={0} />;
+/** Material de maqueta PBR: base satinada con barniz leve para que la luz modele los volúmenes. */
+export function Matte({ color = C.white, roughness = 0.62, metalness = 0, coat = 0.25 }: { color?: string; roughness?: number; metalness?: number; coat?: number }) {
+  return <meshPhysicalMaterial color={color} roughness={roughness} metalness={metalness} clearcoat={coat} clearcoatRoughness={0.35} envMapIntensity={0.9} />;
+}
+
+/** Pintura de casco: blanca o naval, con barniz brillante. */
+export function Paint({ color = C.white, roughness = 0.32 }: { color?: string; roughness?: number }) {
+  return <meshPhysicalMaterial color={color} roughness={roughness} metalness={0.05} clearcoat={1} clearcoatRoughness={0.08} envMapIntensity={1.1} />;
+}
+
+/** Metal cepillado para barandales y mástiles. */
+export function Metal({ color = "#C9CED3", roughness = 0.28 }: { color?: string; roughness?: number }) {
+  return <meshStandardMaterial color={color} roughness={roughness} metalness={0.85} envMapIntensity={1.2} />;
 }
 
 interface HotspotProps {

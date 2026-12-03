@@ -1,6 +1,6 @@
 /* Explorar en 3D: tres maquetas WebGL (Three.js / React Three Fiber, geometría procedural)
    con configuración y precio en vivo. El escenario y cada escena se cargan bajo demanda. */
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import type { LineItem } from "@/types/agency";
 import { SEM } from "@/data/seed";
 import { li, sum } from "@/lib/agency";
@@ -10,7 +10,7 @@ import { AN } from "@/components/ui/AnimatedNumber";
 import { Check, MessageSquare } from "@/components/ui/icons";
 import { Stepper } from "@/components/ui/primitives";
 import { Seg } from "@/components/ui/SegmentedControl";
-import { EXPLODED_POSE, PRESETS, ZONE_POSE, cabinPose, deckPose, galStopPose, type CamPose } from "@/scenes3d/poses";
+import { EXPLODED_ISO, EXPLODED_POSE, PRESETS, ZONE_POSE, cabinPose, deckPose, galStopPose, type CamPose } from "@/scenes3d/poses";
 import { SCENES, explorePkg, type ExploreFilters, type SceneKey } from "@/views/explore/catalog";
 import { useArmar } from "@/views/explore/useArmar";
 import { ADDON_DECKS, AMBS, CABINS, DECKS, GAL_CABINS, GAL_STOPS, VIEWS3, ZONES, isSceneKey, type Addons, type Amb, type CabinKey, type Deck, type DeckId, type GalCabinKey, type RoomViewKey, type Zone, type ZoneId } from "./explore3d/data";
@@ -58,58 +58,64 @@ export default function Explore3DView() {
     setPlaying(false);
   }, [scene]);
 
-  /* ---- precios y configuración ---- */
-  const destKey = scene === "crucero" ? "crucero" : scene === "galapagos" ? "galapagos" : "cancun";
-  const baseF: ExploreFilters = { ...F, style: "boutique", hint: null };
-  const cabinOpt = pick(CABINS, (c) => c[0] === cabin),
-    galOpt = pick(GAL_CABINS, (c) => c[0] === galCab),
-    zoneOpt = pick(ZONES, (x) => x.id === zone),
-    viewOpt = pick(VIEWS3, (x) => x[0] === view);
-  const hIdx = scene === "crucero" ? cabinOpt[2] : scene === "galapagos" ? 2 : 1;
-  const o = explorePkg(destKey, baseF, hIdx),
-    pax = F.ad + F.ni,
-    rooms = o.r.rooms,
-    noches = o.r.noches;
-  const extras: LineItem[] = [];
-  if (scene === "crucero")
-    DECKS.forEach((dk) => {
-      if (dk.addon && addons[dk.addon.id]) {
-        const sell = dk.addon.per === "persona" ? dk.addon.price * pax : dk.addon.price;
-        extras.push(li("extra", dk.addon.n + " · " + dk.n, "Royal Caribbean", Math.round(sell * 0.75), sell));
-      }
-    });
-  if (scene === "galapagos") {
-    if (galOpt[2]) extras.push(li("extra", galOpt[1], "Yate Anahí", Math.round(galOpt[2] * pax * 0.78), galOpt[2] * pax));
-  }
-  if (scene === "resort") {
-    const sell = (zoneOpt.delta + viewOpt[2]) * noches * rooms;
-    if (sell) extras.push(li("extra", `${zoneOpt.n} · ${viewOpt[1].toLowerCase()} · ${noches} noches`, o.hotel.n, Math.round(sell * 0.8), sell));
-  }
-  const lineBy = (k: string): number => o.items.find((l) => l.kind === k)?.sellPrice ?? 0,
-    extraSum = sum(extras, (l) => l.sellPrice),
-    total = o.tot + extraSum;
-  const config: [string, string][] =
-    scene === "crucero"
-      ? [["Barco", "Royal Caribbean · 8 noches desde Miami"], ["Cabina", cabinOpt[1] + " · cubierta 9"], ["Ruta", "Miami → Cozumel → Gran Caimán → Nassau"], ...extras.map((e): [string, string] => ["Añadido", e.desc])]
-      : scene === "galapagos"
-        ? [
-            ["Yate", "Yate Anahí · 5 noches"],
-            ["Cabina", galOpt[1]],
-            ["Recorrido", GAL_STOPS.map((x) => x.isla).join(" → ")],
-          ]
-        : [
-            ["Resort", o.hotel.n + " · Cancún"],
-            ["Ubicación", zoneOpt.n],
-            ["Vista", viewOpt[1]],
-            ["Estancia", `${noches} noches · ${rooms} habitación${rooms > 1 ? "es" : ""}`],
-          ];
-  const fare: [string, number][] = [
-    ["Vuelos desde Quito", lineBy("vuelo")],
-    [scene === "crucero" ? "Crucero y cabina" : scene === "galapagos" ? "Yate y pensión completa" : "Hotel", lineBy("hotel")],
-    ...(extras.length ? [["Mejoras elegidas", extraSum] as [string, number]] : []),
-    ["Traslados", lineBy("traslados")],
-    ["Seguro de viaje", lineBy("seguro")],
-  ];
+  /* ---- precios y configuración ----
+     Solo dependen de la configuración del viaje: el ambiente (Día / Atardecer / Noche), la cámara
+     y el recorrido del yate no entran en el cálculo, así que la tarifa no cambia al alternarlos. */
+  const priced = useMemo(() => {
+    const destKey = scene === "crucero" ? "crucero" : scene === "galapagos" ? "galapagos" : "cancun";
+    const baseF: ExploreFilters = { ...F, style: "boutique", hint: null };
+    const cabinOpt = pick(CABINS, (c) => c[0] === cabin),
+      galOpt = pick(GAL_CABINS, (c) => c[0] === galCab),
+      zoneOpt = pick(ZONES, (x) => x.id === zone),
+      viewOpt = pick(VIEWS3, (x) => x[0] === view);
+    const hIdx = scene === "crucero" ? cabinOpt[2] : scene === "galapagos" ? 2 : 1;
+    const o = explorePkg(destKey, baseF, hIdx),
+      pax = F.ad + F.ni,
+      rooms = o.r.rooms,
+      noches = o.r.noches;
+    const extras: LineItem[] = [];
+    if (scene === "crucero")
+      DECKS.forEach((dk) => {
+        if (dk.addon && addons[dk.addon.id]) {
+          const sell = dk.addon.per === "persona" ? dk.addon.price * pax : dk.addon.price;
+          extras.push(li("extra", dk.addon.n + " · " + dk.n, "Royal Caribbean", Math.round(sell * 0.75), sell));
+        }
+      });
+    if (scene === "galapagos") {
+      if (galOpt[2]) extras.push(li("extra", galOpt[1], "Yate Anahí", Math.round(galOpt[2] * pax * 0.78), galOpt[2] * pax));
+    }
+    if (scene === "resort") {
+      const sell = (zoneOpt.delta + viewOpt[2]) * noches * rooms;
+      if (sell) extras.push(li("extra", `${zoneOpt.n} · ${viewOpt[1].toLowerCase()} · ${noches} noches`, o.hotel.n, Math.round(sell * 0.8), sell));
+    }
+    const lineBy = (k: string): number => o.items.find((l) => l.kind === k)?.sellPrice ?? 0,
+      extraSum = sum(extras, (l) => l.sellPrice),
+      total = o.tot + extraSum;
+    const config: [string, string][] =
+      scene === "crucero"
+        ? [["Barco", "Royal Caribbean · 8 noches desde Miami"], ["Cabina", cabinOpt[1] + " · cubierta 9"], ["Ruta", "Miami → Cozumel → Gran Caimán → Nassau"], ...extras.map((e): [string, string] => ["Añadido", e.desc])]
+        : scene === "galapagos"
+          ? [
+              ["Yate", "Yate Anahí · 5 noches"],
+              ["Cabina", galOpt[1]],
+              ["Recorrido", GAL_STOPS.map((x) => x.isla).join(" → ")],
+            ]
+          : [
+              ["Resort", o.hotel.n + " · Cancún"],
+              ["Ubicación", zoneOpt.n],
+              ["Vista", viewOpt[1]],
+              ["Estancia", `${noches} noches · ${rooms} habitación${rooms > 1 ? "es" : ""}`],
+            ];
+    const fare: [string, number][] = [
+      ["Vuelos desde Quito", lineBy("vuelo")],
+      [scene === "crucero" ? "Crucero y cabina" : scene === "galapagos" ? "Yate y pensión completa" : "Hotel", lineBy("hotel")],
+      ...(extras.length ? [["Mejoras elegidas", extraSum] as [string, number]] : []),
+      ["Traslados", lineBy("traslados")],
+      ["Seguro de viaje", lineBy("seguro")],
+    ];
+    return { destKey, baseF, cabinOpt, galOpt, o, pax, noches, rooms, extras, total, config, fare };
+  }, [scene, F, cabin, addons, galCab, zone, view]);
+  const { baseF, o, pax, noches, extras, total, config, fare } = priced;
   const reserve = () => armar({ ...o, items: o.items.concat(extras), tot: total }, { ...baseF, style: scene === "resort" ? "todo" : "boutique" }, s.ui.profile !== undefined ? s.ui.profile : "sofia", extras);
 
   /* ---- Galápagos: recorrido día a día ---- */
@@ -171,7 +177,7 @@ export default function Explore3DView() {
           <div data-tour="3d" className="sf bd rounded-lg overflow-hidden">
             <div className="px-3 py-2 bb flex flex-wrap items-center gap-2">
               <div className="seg" role="group" aria-label={"Cámara"}>
-                <button onClick={() => focus(PRESETS[scene].iso)}>Isométrica</button>
+                <button onClick={() => focus(scene === "crucero" && exploded ? EXPLODED_ISO : PRESETS[scene].iso)}>Isométrica</button>
                 <button onClick={() => focus(PRESETS[scene].top)}>Superior</button>
                 <button aria-pressed={auto} onClick={() => setAuto((a) => !a)}>
                   Auto-rotar

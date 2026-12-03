@@ -115,7 +115,7 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
     <div>
       <MetricStrip
         items={[
-          { n: active.length, l: "Viajes en cartera" },
+          { n: s.trips.length, l: "Viajes" },
           { n: sell, f: fmt, l: "Valor de venta en cartera" },
           { n: (marg / sell) * 100, f: pct1, l: "Margen promedio" },
           { n: (tx.filter((t) => t.status === "auto").length / tx.length) * 100, f: pct0, l: "Movimientos conciliados" },
@@ -140,9 +140,10 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
             <div className="px-4 py-3 bb flex flex-wrap items-center justify-between gap-x-3 gap-y-2 shrink-0">
               <span className="text-sm font-semibold whitespace-nowrap">
                 {"Viajes "}
-                <span className="tn mut font-normal">{trips.length}</span>
+                {/* Mismo total del store que la cifra superior; con filtro se muestra "n de total". */}
+                <span className="tn mut font-normal">{flt === "all" ? s.trips.length : `${trips.length} de ${s.trips.length}`}</span>
               </span>
-              <Seg value={flt} onChange={setFlt} options={FILTERS} ariaLabel="Filtrar por estado" className="shrink-0" />
+              <Seg value={flt} onChange={setFlt} options={FILTERS} ariaLabel="Filtrar por estado" className="shrink-0" buttonStyle={{ padding: "4px 9px", fontSize: 12 }} />
             </div>
             <ul className="stg flex-1 min-h-0 overflow-y-auto scr dv" onMouseLeave={() => setHoverS(null)}>
               {trips.length === 0 && <li className="px-4 py-6 text-sm mut">Sin viajes en este estado.</li>}

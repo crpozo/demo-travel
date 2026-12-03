@@ -15,8 +15,8 @@ export type PresetKey = "inicio" | "iso" | "top";
 
 export const PRESETS: Record<SceneKey, Record<PresetKey, CamPose>> = {
   crucero: {
-    inicio: { pos: [7.8, 5.6, 11.8], target: [0, 1.1, 0] },
-    iso: { pos: [11, 10, 11], target: [0, 1.2, 0] },
+    inicio: { pos: [8.6, 6.2, 13.4], target: [0, 1.2, 0] },
+    iso: { pos: [13.2, 11.6, 13.2], target: [0, 1.3, 0] },
     top: { pos: [0.01, 23, 0.02], target: [0, 1, 0] },
   },
   galapagos: {
@@ -35,7 +35,7 @@ export const PRESETS: Record<SceneKey, Record<PresetKey, CamPose>> = {
 /** Altura de la base de cada cubierta con el barco armado. */
 const DECK_BASE: Record<DeckId, number> = { 0: 0, 6: 0.85, 9: 1.35, 12: 1.85 };
 /** Elevación extra al separar las cubiertas. */
-const DECK_LIFT: Record<DeckId, number> = { 0: 0, 6: 0.9, 9: 2.05, 12: 3.2 };
+const DECK_LIFT: Record<DeckId, number> = { 0: 0, 6: 0.75, 9: 1.75, 12: 2.75 };
 
 export const deckY = (id: DeckId, exploded: boolean): number => DECK_BASE[id] + (exploded ? DECK_LIFT[id] : 0);
 
@@ -54,8 +54,10 @@ export function cabinPose(k: CabinKey): CamPose {
   return { pos: [3.4, y + 3.2, 6.4], target: [-0.6, y, 0.3] };
 }
 
-/** Cámara general con las cubiertas separadas. */
-export const EXPLODED_POSE: CamPose = { pos: [10.5, 8.4, 14.5], target: [0, 2.9, 0] };
+/** Cámara general con las cubiertas separadas: encuadra hasta la chimenea de la cubierta 12. */
+export const EXPLODED_POSE: CamPose = { pos: [11.5, 8.2, 17], target: [0.4, 2.7, 0] };
+/** Isométrica con las cubiertas separadas. */
+export const EXPLODED_ISO: CamPose = { pos: [14.6, 12.2, 14.6], target: [0.4, 2.6, 0] };
 
 /* ---------- Resort ---------- */
 export const ZONE_POSE: Record<ZoneId, CamPose> = {

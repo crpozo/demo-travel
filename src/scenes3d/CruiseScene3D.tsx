@@ -5,7 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { reducedMotion } from "@/lib/format";
 import { DECKS, type Addons, type CabinKey, type Deck, type DeckId } from "@/views/explore3d/data";
-import { C, Clones, GlowMaterial, Hotspot, Matte, NightLight, extrudeUp, pickProps, type Clone } from "./kit";
+import { C, Clones, GlowMaterial, Hotspot, Matte, Metal, NightLight, Paint, extrudeUp, pickProps, type Clone } from "./kit";
 import { deckY } from "./poses";
 
 const L = 12;
@@ -22,12 +22,13 @@ function trace(p: THREE.Path, { inset, bow, stern }: Plan) {
   const b = B / 2 - inset,
     x0 = -L / 2 + inset + stern,
     x1 = L / 2 - inset * 2 - bow,
-    xs = x1 - 3,
+    xs = x1 - 3.6,
     r = Math.min(0.45, b * 0.6);
   p.moveTo(x0 + r, -b);
   p.lineTo(xs, -b);
-  p.quadraticCurveTo(x1 - 0.9, -b, x1, 0);
-  p.quadraticCurveTo(x1 - 0.9, b, xs, b);
+  // Proa afilada: la curva cierra casi en punta.
+  p.bezierCurveTo(x1 - 1.9, -b, x1 - 0.5, -b * 0.42, x1, 0);
+  p.bezierCurveTo(x1 - 0.5, b * 0.42, x1 - 1.9, b, xs, b);
   p.lineTo(x0 + r, b);
   p.quadraticCurveTo(x0, b, x0, b - r);
   p.lineTo(x0, -b + r);
@@ -58,7 +59,7 @@ function hullGeo(y0: number, y1: number): THREE.BufferGeometry {
   for (let i = 0; i < pos.count; i++) {
     const f = (pos.getY(i) - HULL_Y0) / (HULL_Y1 - HULL_Y0);
     let x = pos.getX(i);
-    if (x > 1.5) x -= (1 - f) * (x - 1.5) * 0.2;
+    if (x > 1.5) x -= (1 - f) * (x - 1.5) * 0.3;
     if (x < -4.6) x += (1 - f) * (-4.6 - x) * 0.55;
     pos.setX(i, x);
     pos.setZ(i, pos.getZ(i) * (0.52 + 0.48 * Math.pow(Math.max(0, f), 0.55)));
@@ -79,7 +80,9 @@ const LABEL: Record<6 | 9 | 12, [short: string, long: string]> = {
   9: ["Cubierta 9", "Cubierta 9 · Suites con balcón"],
   6: ["Cubierta 6", "Cubierta 6 · Restaurantes y teatro"],
 };
-const LABEL_X: Record<6 | 9 | 12, number> = { 12: -3.4, 9: 0, 6: 3.2 };
+/** Etiquetas repartidas a lo largo de la eslora para que nunca se monten entre sí. */
+const LABEL_X: Record<6 | 9 | 12, number> = { 12: -1.4, 9: 1.6, 6: 4.2 };
+const LABEL_Y: Record<6 | 9 | 12, number> = { 12: 0.78, 9: 0.66, 6: 0.62 };
 
 /* ---------- mobiliario (instancias estables) ---------- */
 const row = (n: number, x0: number, dx: number, f: (x: number, i: number) => Clone[]): Clone[] => Array.from({ length: n }, (_, i) => f(x0 + i * dx, i)).flat();
@@ -100,6 +103,14 @@ const CAB_BALCON = cabRow(6, 13);
 const CAB_INTERIOR: Clone[] = row(11, CAB_X0 + 0.5, CAB_DX, (x) => [{ p: [x, 0.19, 0] }]);
 const BALCONIES: Clone[] = row(7, CAB_X0 + 6 * CAB_DX, CAB_DX, (x) => [-1, 1].map((sg): Clone => ({ p: [x, 0.05, sg * (B9 + 0.11)] })));
 const BALCONY_RAILS: Clone[] = BALCONIES.map((c) => ({ p: [c.p[0], 0.14, c.p[2] + Math.sign(c.p[2]) * 0.1] }));
+
+/** Postes de barandal a lo largo del borde de una cubierta abierta. */
+const railPosts = (pl: Plan, n: number, y: number): Clone[] =>
+  plan(pl)
+    .getSpacedPoints(n)
+    .slice(0, n)
+    .map((v): Clone => ({ p: [v.x, y, -v.y] }));
+const POSTS_12 = railPosts(grow(PLANS[12], 0.03), 84, 0.13);
 
 const LOUNGERS: Clone[] = row(8, -1.75, 0.3, (x) => [-1, 1].map((sg): Clone => ({ p: [x, 0.1, sg * (B12 - 0.16)] })));
 const CABANAS: Clone[] = [-0.42, 0, 0.42].map((z): Clone => ({ p: [1.25, 0.2, z] }));
@@ -124,6 +135,7 @@ function DeckShell({ id, selected, open, onPick, children }: ShellProps) {
       wall: extrudeUp(plan(pl, grow(pl, 0.07)), h),
       glass: extrudeUp(plan(grow(pl, -0.006), grow(pl, 0.02)), open ? 0.1 : 0.17),
       lip: extrudeUp(plan(pl, grow(pl, 0.42, 1.7)), 0.035),
+      rail: extrudeUp(plan(grow(pl, 0.012), grow(pl, 0.042)), 0.022),
     };
   }, [pl, open]);
   return (
@@ -136,12 +148,23 @@ function DeckShell({ id, selected, open, onPick, children }: ShellProps) {
         {selected && <Edges threshold={35} color={C.pick} lineWidth={1.6} />}
       </mesh>
       <mesh geometry={geo.glass} position={[0, open ? 0.05 : 0.2, 0]}>
-        {open ? <meshStandardMaterial color="#C9DADD" roughness={0.1} metalness={0.2} transparent opacity={0.55} /> : <GlowMaterial />}
+        {open ? <meshPhysicalMaterial color="#D5E4E7" roughness={0.05} metalness={0.1} clearcoat={1} transparent opacity={0.4} /> : <GlowMaterial />}
       </mesh>
       {!open && (
         <mesh geometry={geo.lip} position={[0, WALL_H, 0]} castShadow receiveShadow>
           <Matte color={C.white} />
         </mesh>
+      )}
+      {open && (
+        <>
+          <mesh geometry={geo.rail} position={[0, 0.2, 0]} castShadow>
+            <Metal />
+          </mesh>
+          <Clones items={POSTS_12}>
+            <cylinderGeometry args={[0.008, 0.008, 0.14, 6]} />
+            <Metal />
+          </Clones>
+        </>
       )}
       {children}
     </group>
@@ -159,9 +182,27 @@ interface Props {
 const deckById = (id: DeckId): Deck => DECKS.find((d) => d.id === id) ?? DECKS[0];
 const IDS = [6, 9, 12] as const;
 
+/** Marco de la piscina: rectángulo con hueco (planta XY extruida hacia arriba). */
+const POOL = (() => {
+  const s = new THREE.Shape();
+  s.moveTo(-1.2, -0.43).lineTo(1.2, -0.43).lineTo(1.2, 0.43).lineTo(-1.2, 0.43).closePath();
+  const h = new THREE.Path();
+  h.moveTo(-1.12, -0.35).lineTo(1.12, -0.35).lineTo(1.12, 0.35).lineTo(-1.12, 0.35).closePath();
+  s.holes.push(h);
+  return { rim: extrudeUp(s, 0.06) };
+})();
+
 export default function CruiseScene3D({ deck, cabin, addons, exploded, pickDeck }: Props) {
   const groups = useRef<Record<number, THREE.Group | null>>({});
-  const hull = useMemo(() => ({ low: hullGeo(HULL_Y0, 0.14), high: hullGeo(0.14, HULL_Y1) }), []);
+  const hull = useMemo(() => {
+    // Ventanas del casco: una franja del propio casco apenas inflada hacia fuera.
+    const win = (y0: number, y1: number) => {
+      const g = hullGeo(y0, y1);
+      g.scale(1.002, 1, 1.014);
+      return g;
+    };
+    return { low: hullGeo(HULL_Y0, 0.08), stripe: hullGeo(0.08, 0.16), high: hullGeo(0.16, HULL_Y1), win1: win(0.4, 0.46), win2: win(0.6, 0.66) };
+  }, []);
   useFrame((_, dt) => {
     const k = reducedMotion() ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * 4.2);
     IDS.forEach((id) => {
@@ -170,9 +211,10 @@ export default function CruiseScene3D({ deck, cabin, addons, exploded, pickDeck 
     });
   });
   const cabColor = (k: CabinKey) => (cabin === k ? "#A9C4F2" : C.white);
-  const cabMat = (k: CabinKey) => <meshStandardMaterial color={cabColor(k)} roughness={0.7} emissive={C.pick} emissiveIntensity={cabin === k ? 0.28 : 0} />;
+  // Cabina elegida en azul; las demás se encienden en tono cálido al anochecer.
+  const cabMat = (k: CabinKey) => (cabin === k ? <meshPhysicalMaterial color={cabColor(k)} roughness={0.5} clearcoat={0.4} emissive={C.pick} emissiveIntensity={0.32} /> : <GlowMaterial color={C.white} glow={C.warm} max={0.9} roughness={0.55} metalness={0} />);
   const spot = (id: 6 | 9 | 12) => (
-    <Hotspot position={[LABEL_X[id], 0.62, B / 2 + 0.2]} on={deck === id} onPick={() => pickDeck(deckById(id))} label={LABEL[id][1]}>
+    <Hotspot position={[LABEL_X[id], LABEL_Y[id], id === 6 ? 0.3 : B / 2 - 0.2]} on={deck === id} onPick={() => pickDeck(deckById(id))} label={LABEL[id][1]}>
       {LABEL[id][exploded ? 1 : 0]}
     </Hotspot>
   );
@@ -181,11 +223,20 @@ export default function CruiseScene3D({ deck, cabin, addons, exploded, pickDeck 
       {/* Casco */}
       <group {...pickProps(() => pickDeck(deckById(0)))}>
         <mesh geometry={hull.low} castShadow>
-          <Matte color={C.charcoal} roughness={0.6} />
+          <Paint color="#1E2A38" roughness={0.38} />
+        </mesh>
+        <mesh geometry={hull.stripe} castShadow>
+          <Paint color="#2F6F8F" roughness={0.3} />
         </mesh>
         <mesh geometry={hull.high} castShadow receiveShadow>
-          <Matte color={C.white} roughness={0.55} />
+          <Paint color="#F7F6F2" />
           {deck === 0 && <Edges threshold={35} color={C.pick} lineWidth={1.6} />}
+        </mesh>
+        <mesh geometry={hull.win1}>
+          <GlowMaterial color="#5C6B75" max={1.8} roughness={0.08} />
+        </mesh>
+        <mesh geometry={hull.win2}>
+          <GlowMaterial color="#5C6B75" max={2.2} roughness={0.08} />
         </mesh>
       </group>
 
@@ -231,7 +282,7 @@ export default function CruiseScene3D({ deck, cabin, addons, exploded, pickDeck 
           </mesh>
           <Clones items={LIFEBOATS}>
             <capsuleGeometry args={[0.085, 0.5, 6, 12]} />
-            <Matte color="#C9A05A" roughness={0.6} />
+            <Paint color="#D9822B" roughness={0.4} />
           </Clones>
           <NightLight position={[-1, 0.5, 0]} max={3} distance={5} />
           {spot(6)}
@@ -283,14 +334,30 @@ export default function CruiseScene3D({ deck, cabin, addons, exploded, pickDeck 
         position={[0, deckY(12, false), 0]}
       >
         <DeckShell id={12} open selected={deck === 12} onPick={() => pickDeck(deckById(12))}>
-          <mesh position={[-0.55, 0.085, 0]} castShadow>
-            <boxGeometry args={[2.4, 0.07, 0.86]} />
+          {/* Piscina hundida: marco de piedra, vaso profundo y lámina de agua bajo el borde */}
+          <mesh geometry={POOL.rim} position={[-0.55, 0.06, 0]} castShadow receiveShadow>
             <Matte color={C.white} />
           </mesh>
-          <mesh position={[-0.55, 0.115, 0]}>
-            <boxGeometry args={[2.24, 0.03, 0.7]} />
-            <GlowMaterial color={C.pool} glow={C.poolGlow} max={1.5} roughness={0.06} metalness={0.25} />
+          <mesh position={[-0.55, 0.075, 0]}>
+            <boxGeometry args={[2.24, 0.02, 0.7]} />
+            <meshStandardMaterial color="#2C7F8C" roughness={0.4} />
           </mesh>
+          <mesh position={[-0.55, 0.112, 0]} rotation-x={-Math.PI / 2}>
+            <planeGeometry args={[2.24, 0.7]} />
+            <GlowMaterial color={C.pool} glow={C.poolGlow} base={0.12} max={1.6} roughness={0.02} metalness={0.1} transparent opacity={0.82} />
+          </mesh>
+          {[-2.05, 0.78].map((x) => (
+            <group key={x} position={[x, 0.06, 0]}>
+              <mesh castShadow>
+                <cylinderGeometry args={[0.2, 0.2, 0.08, 28]} />
+                <Matte color={C.white} />
+              </mesh>
+              <mesh position={[0, 0.035, 0]}>
+                <cylinderGeometry args={[0.16, 0.16, 0.012, 28]} />
+                <GlowMaterial color={C.pool} glow={C.poolGlow} base={0.1} max={1.4} roughness={0.02} />
+              </mesh>
+            </group>
+          ))}
           <Clones items={LOUNGERS}>
             <boxGeometry args={[0.22, 0.05, 0.1]} />
             <Matte color={C.white} />
@@ -307,7 +374,7 @@ export default function CruiseScene3D({ deck, cabin, addons, exploded, pickDeck 
           <group position={[-3.4, 0.06, 0]} rotation={[0, 0, 0.1]} scale={[1.25, 1, 0.72]}>
             <mesh position={[0, 0.5, 0]} castShadow>
               <cylinderGeometry args={[0.3, 0.42, 1, 28]} />
-              <Matte color={C.charcoal} roughness={0.6} />
+              <Paint color="#1E2A38" />
             </mesh>
             <mesh position={[0, 0.62, 0]}>
               <cylinderGeometry args={[0.337, 0.365, 0.14, 28]} />
@@ -329,7 +396,7 @@ export default function CruiseScene3D({ deck, cabin, addons, exploded, pickDeck 
           </mesh>
           <mesh position={[2.1, 0.75, 0]} castShadow>
             <cylinderGeometry args={[0.018, 0.03, 0.75, 8]} />
-            <Matte color={C.charcoal} />
+            <Metal />
           </mesh>
           <NightLight position={[-0.55, 0.6, 0]} color={C.poolGlow} max={4} distance={4.5} />
           {spot(12)}

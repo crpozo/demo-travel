@@ -45,6 +45,15 @@ export function QuoteOptions({ r, id, cur, sel, extras, hitl, pnr, adv, client: 
     t = sum(it, (l) => l.sellPrice),
     n = sum(it, (l) => l.netCost),
     over = !!r.max && t > r.max;
+  const kindSum = (...ks: string[]) => sum(it.filter((l) => ks.includes(l.kind)), (l) => l.sellPrice);
+  const known = ["vuelo", "hotel", "crucero", "traslados", "seguro"];
+  const rows: [string, number][] = [
+    ["Vuelos", kindSum("vuelo")],
+    [/crucero/i.test(r.d.n) ? "Crucero y cabina" : "Hotel", kindSum("hotel", "crucero")],
+    ["Traslados + Seguro", kindSum("traslados", "seguro")],
+    ...(it.some((l) => !known.includes(l.kind)) ? [["Mejoras y tasas", sum(it.filter((l) => !known.includes(l.kind)), (l) => l.sellPrice)] as [string, number]] : []),
+  ];
+  const breakdown = rows.filter(([, v]) => v > 0);
   const fItem = (i: number) => buildItems(r, { f: i, h: 0 })[0],
     hItem = (i: number) => buildItems(r, { f: 0, h: i })[1];
   const row = (k: keyof Selection, i: number, title: string, sub: string, lit: LineItem) => (
@@ -145,6 +154,15 @@ export function QuoteOptions({ r, id, cur, sel, extras, hitl, pnr, adv, client: 
           </>
         )}
       </div>
+      {/* Desglose explícito: las partidas suman exactamente el total. */}
+      <dl className="bt px-4 py-2.5 grid gap-1 text-sm" aria-label="Desglose del total">
+        {breakdown.map(([l, v]) => (
+          <div key={l} className="flex justify-between gap-3">
+            <dt className="mut">{l}</dt>
+            <dd className="tn">{fmt(v)}</dd>
+          </div>
+        ))}
+      </dl>
       <div className="bt px-4 py-3 flex flex-wrap items-center gap-x-6 gap-y-2">
         {adv ? (
           <>

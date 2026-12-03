@@ -267,7 +267,7 @@ export function ConciergeView() {
           </button>
           {adv && <Status k={aiOn ? "act" : "off"}>{aiOn ? "IA en vivo" : "Respuestas de guion"}</Status>}
         </div>
-        <div ref={scRef} data-tour="concierge" className="chat cq flex-1 overflow-y-auto scr px-6 py-5 flex flex-col gap-3 cv">
+        <div ref={scRef} data-tour="concierge" className="chat cq flex-1 overflow-y-auto scr px-6 pt-4 pb-5 flex flex-col gap-3 cv">
           <AnimatePresence initial={false}>{welcome && <Welcome key={"w-" + c.id + rk} c={c} greeting={greeting} starts={chips} onStart={(q) => void ask(q)} />}</AnimatePresence>
           {(welcome ? [] : msgs).map((m) =>
             m.k === "u" ? (
