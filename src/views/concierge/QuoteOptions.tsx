@@ -1,0 +1,207 @@
+/* Propuesta dentro del chat: vuelos y hoteles elegibles, totales y pie de reserva. */
+import type { ReactNode } from "react";
+import { Plane } from "@/components/ui/icons";
+import { ParBadge, Status } from "@/components/ui/primitives";
+import { buildItems, sum } from "@/lib/agency";
+import { durTxt, fmt } from "@/lib/format";
+import type { Client, LineItem, SearchResult } from "@/types/agency";
+import type { ApprovalFlow, Selection } from "./types";
+
+const PARITIES = ["parity", "undercut", "higher"] as const;
+
+function Radio({ on }: { on: boolean }) {
+  return (
+    <span className="flex items-center justify-center rounded-full" style={{ width: 14, height: 14, border: "1px solid " + (on ? "#14140F" : "#D2D2C8") }}>
+      {on && <span className="rounded-full" style={{ width: 6, height: 6, background: "#14140F" }} />}
+    </span>
+  );
+}
+
+interface Props {
+  /** Resultado de búsqueda de esta propuesta y su PNR. */
+  r: SearchResult;
+  id: string;
+  /** Cotización vigente del chat: solo esa propuesta es editable. */
+  cur: SearchResult | null;
+  sel: Selection;
+  extras: LineItem[];
+  hitl: ApprovalFlow;
+  pnr: string | null;
+  /** Vista asesor (muestra neto, margen y paridad). */
+  adv: boolean;
+  client: Client;
+  onSelect: (k: keyof Selection, i: number) => void;
+  onRequest: () => void;
+  /** Pasos de aprobación del asesor para la propuesta vigente. */
+  approval: ReactNode;
+}
+
+export function QuoteOptions({ r, id, cur, sel, extras, hitl, pnr, adv, client: c, onSelect, onRequest, approval }: Props) {
+  const isCur = r === cur,
+    live = isCur && !hitl.done,
+    sl: Selection = isCur ? sel : { f: -1, h: -1 },
+    it = buildItems(r, isCur ? sel : { f: 2, h: 1 }).concat(isCur ? extras : []),
+    t = sum(it, (l) => l.sellPrice),
+    n = sum(it, (l) => l.netCost),
+    over = !!r.max && t > r.max;
+  const fItem = (i: number) => buildItems(r, { f: i, h: 0 })[0],
+    hItem = (i: number) => buildItems(r, { f: 0, h: i })[1];
+  const row = (k: keyof Selection, i: number, title: string, sub: string, lit: LineItem) => (
+    <button
+      key={k + i}
+      role="radio"
+      aria-checked={sl[k] === i}
+      disabled={!live}
+      onClick={() => onSelect(k, i)}
+      className={"w-full grid gap-2 items-center px-3 py-2.5 text-left bt " + (sl[k] === i ? "sb" : "hv")}
+      style={{ gridTemplateColumns: adv ? "18px minmax(0,1.6fr) minmax(0,.8fr) minmax(0,.8fr) minmax(0,1fr)" : "18px minmax(0,1fr) auto" }}
+    >
+      <Radio on={sl[k] === i} />
+      <span className="min-w-0">
+        <span className="font-semibold text-sm">{title}</span>
+        <span className="block text-xs mut truncate">{sub}</span>
+        {adv && (
+          <span className="block mt-1">
+            <ParBadge p={lit.rateParity} />
+          </span>
+        )}
+      </span>
+      {adv ? (
+        <>
+          <span className="text-right">
+            <span className="block text-xs mut">Neto</span>
+            <span className="tn text-sm">{fmt(lit.netCost)}</span>
+          </span>
+          <span className="text-right">
+            <span className="block text-xs mut">Venta</span>
+            <span className="tn text-sm font-medium">{fmt(lit.sellPrice)}</span>
+          </span>
+          <span className="text-right">
+            <span className="block text-xs mut">Margen</span>
+            <span className="tn text-sm">{fmt(lit.marginAmount)}</span>{" "}
+            <span className="tn text-xs mut">{lit.marginPct}%</span>
+          </span>
+        </>
+      ) : (
+        <span className="tn text-sm font-medium text-right">{fmt(lit.sellPrice)}</span>
+      )}
+    </button>
+  );
+  return (
+    <div className="sf bd rounded-lg overflow-hidden fi shim self-stretch shrink-0">
+      {adv ? (
+        <div className="px-3 py-2 flex flex-wrap items-center gap-2 text-xs mut sb">
+          <Plane size={14} />
+          <span className="nm ink">{id}</span>
+          <span className="nm ink">
+            {"UIO → "}
+            {r.d.c}
+          </span>
+          {r.d.n}
+          {" · "}
+          {r.mes}
+          {" · "}
+          <span className="tn">{r.ad + r.ni}</span>
+          {" pax"}
+          <span className="ml-auto">Vista interna</span>
+        </div>
+      ) : (
+        <div className="px-5 pt-5 pb-3">
+          <div className="lbl">{c.kind === "web" ? "Tu propuesta" : "Propuesta para " + c.name.split(" ")[0]}</div>
+          <div className="ed text-2xl mt-1">{r.d.n}</div>
+          <div className="text-sm mut">
+            {r.mes}
+            {" 2027 · "}
+            {r.noches}
+            {" noches · "}
+            {r.ad + r.ni}
+            {" viajeros · salida desde Quito"}
+          </div>
+        </div>
+      )}
+      <div className={adv ? "" : "px-2"}>
+        {!adv && <div className="px-3 pt-2 text-xs mut">Elige tu vuelo</div>}
+        {r.flights.map((f, i) => row("f", i, f.air, `${f.tag} · ${f.hora} · ${f.esc ? f.esc + " escala" + (f.esc > 1 ? "s" : "") : "directo"} · ${durTxt(f.dur)}`, fItem(i)))}
+        {!adv && <div className="px-3 pt-3 text-xs mut">Elige tu hotel</div>}
+        {r.hotels.map((h, i) => row("h", i, h.n, `${h.st} estrellas · ${h.perk}`, hItem(i)))}
+        {isCur && extras.length > 0 && (
+          <>
+            <div className="px-3 pt-3 pb-1 text-xs mut bt">Mejoras elegidas en 3D</div>
+            {extras.map((e) => (
+              <div key={e.id} className="px-3 py-2 flex justify-between gap-3 text-sm">
+                <span>{e.desc}</span>
+                <span className="tn font-medium">{fmt(e.sellPrice)}</span>
+              </div>
+            ))}
+          </>
+        )}
+      </div>
+      <div className="bt px-4 py-3 flex flex-wrap items-center gap-x-6 gap-y-2">
+        {adv ? (
+          <>
+            <div>
+              <div className="text-xs mut">Neto</div>
+              <div className="tn font-medium">{fmt(n)}</div>
+            </div>
+            <div>
+              <div className="text-xs mut">Venta</div>
+              <div className="tn font-semibold text-lg">{fmt(t)}</div>
+            </div>
+            <div>
+              <div className="text-xs mut">Margen</div>
+              <div className="tn font-medium">
+                {fmt(t - n)}
+                {" · "}
+                {(((t - n) / t) * 100).toFixed(1)}%
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {PARITIES.map((p) => {
+                const k2 = it.filter((l) => l.rateParity === p).length;
+                return k2 ? (
+                  <span key={p} className="inline-flex items-center gap-1">
+                    <ParBadge p={p} />
+                    <span className="tn text-xs mut">×{k2}</span>
+                  </span>
+                ) : null;
+              })}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="flex-1">
+              <div className="text-xs mut">Incluye vuelos, hotel, traslados y seguro de viaje</div>
+              {r.max ? <Status k={over ? "warn" : "ok"}>{over ? "Un poco sobre tu presupuesto" : "Dentro de tu presupuesto"}</Status> : null}
+            </div>
+            <div className="text-right">
+              <div className="text-xs mut">Total</div>
+              <div className="tn text-2xl font-semibold">{fmt(t)}</div>
+              <div className="text-xs mut">
+                {"Reserva con "}
+                <span className="tn">{fmt(t * 0.3)}</span>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+      {live && id === pnr && adv && approval}
+      {live && id === pnr && !adv && (
+        <div className="bt px-4 py-3 flex flex-wrap items-center justify-between gap-3 sb">
+          {hitl.step === 0 ? (
+            <>
+              <span className="text-xs mut" style={{ maxWidth: "46ch" }}>
+                Reservas con el 30%. Tu asesor confirma y te envía un enlace de pago seguro.
+              </span>
+              <button className="b1" onClick={onRequest}>
+                {"Quiero reservar · "}
+                <span className="tn">{fmt(t * 0.3)}</span>
+              </button>
+            </>
+          ) : (
+            <Status k="warn">Tu asesor está revisando la reserva</Status>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
