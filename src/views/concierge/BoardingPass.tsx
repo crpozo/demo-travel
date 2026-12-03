@@ -8,7 +8,7 @@ import type { Receipt } from "./types";
 export function BoardingPass({ m }: { m: Receipt }) {
   const stroke = m.mode === "deposit" ? SEM.ok : SEM.warn;
   return (
-    <div className="fi bpass" role="group" aria-label={`Comprobante ${m.pnr}`}>
+    <div className="fi bpass" role="group" aria-label="Comprobante de reserva">
       <div className="bp-main">
         <div className="flex items-center gap-2.5">
           <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
@@ -54,7 +54,7 @@ export function BoardingPass({ m }: { m: Receipt }) {
         </div>
       </div>
       <div className="bp-stub">
-        <div className="text-xs mut">PNR</div>
+        <div className="text-xs mut">Código de reserva</div>
         <div className="nm text-lg">{m.pnr}</div>
         <div className="mt-2">
           <Barcode code={m.pnr + m.code} />

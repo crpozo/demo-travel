@@ -33,20 +33,24 @@ npm run build      # typecheck + vite build → dist/
 - **Nunca mostrar en pantalla**: MCP, HITL, tokenizado, read/write, API. (Los identificadores internos del código pueden usarlos; el texto visible, no.)
 - Interfaz en español (Ecuador). Dinero con punto de miles: `$4.320`.
 
-## 3. Arquitectura Cliente-First (5 ítems en el rail)
+## 3. Dos experiencias: Portal Viajero y Panel Agencia
 
-1. `Explorar y Cotizar` — portada por defecto: buscador dual, mapa de booking y "Comparar con IA".
+Una sola app y un solo store de Zustand, con dos modos separados. El selector global `Portal Viajero | Panel Agencia` está arriba a la derecha del `Topbar`. Panel Agencia muestra un aviso numérico (`+1`) cuando el lado cliente crea una cotización, guarda una configuración 3D, solicita o confirma una reserva, o genera un lead o una compra en el kiosco. El aviso se limpia al entrar en Agencia.
+
+**Portal Viajero (cliente, portada por defecto)**: el rail tiene 4 ítems.
+1. `Explorar y Cotizar` — buscador dual, mapa de booking y "Comparar con IA".
 2. `Explorar en 3D` — Crucero Caribe, Galápagos en Yate, Resort & Suite.
-3. `Concierge IA` — abre en Vista Cliente por defecto, con Pase de Abordar y tarjeta "Tu día de viaje".
-4. `Kiosco UIO` — Tótem holográfico de aeropuerto (cabina iluminada estilo Proto / HoloBox), 9:16 con Split-Flap: reconocimiento facial simulado (o cámara real opcional), asistente por voz (Web Speech API opcional) con 3 acciones rápidas de compra y QR a WhatsApp. A la derecha, panel de control (estado del vuelo, métricas 2x2 y "Leads y ventas del kiosco"). **Debe caber 100% en el viewport sin scroll** (`h-[calc(100vh-48px)] overflow-hidden`; el tótem `h-full max-h-[680px] aspect-[9/16]`), verificado en 1280x720 y 1440x900.
-5. `Dashboard` — UN SOLO ítem con 5 tabs internos: `Operaciones`, `Call Center`, `Pagos y SRI`, `Comisiones`, `Conexión de sistemas`.
+3. `Concierge IA` — 100% vista cliente (sin botón "Vista asesor"), con Pase de Abordar y tarjeta "Tu día de viaje".
+4. `Kiosco Aeropuerto` — Tótem holográfico (cabina iluminada estilo Proto / HoloBox), 9:16 con Split-Flap: reconocimiento facial simulado (o cámara real opcional), asistente por voz (Web Speech API opcional) con 3 acciones rápidas de compra y QR a WhatsApp. A la derecha, estado del vuelo y "Tus compras en el tótem". **Debe caber 100% en el viewport sin scroll** (`h-[calc(100vh-48px)] overflow-hidden`; el tótem `h-full max-h-[680px] aspect-[9/16]`), verificado en 1280x720 y 1440x900.
 
-El panel lateral "Actividad de agentes" arranca **CERRADO** por defecto en las vistas de cliente (1–4).
+En el Portal Viajero no aparecen el Dashboard, la píldora "7 agentes activos", la Actividad de agentes, Ctrl K, PNRs internos, costos netos, márgenes ni jerga operativa.
+
+**Panel Agencia (admin)**: el rail tiene 6 ítems: `Operaciones` (incluye "Leads y ventas del Kiosco Aeropuerto"), `Call Center`, `Pagos y SRI`, `Comisiones`, `Conexión de sistemas` y `Concierge (Asesor)` (neto, margen y aprobación). Muestra la píldora "7 agentes activos", el panel plegable "Actividad de agentes" y Ctrl K para abrir fichas de clientes. Todo lo que hace el viajero aparece en tiempo real.
 
 ## 4. GitHub Pages (100% estático)
 
 - Cero backend y cero API keys secretas en el repo o en el bundle.
-- Navegación por estado + hash: `#explorar`, `#3d`, `#concierge`, `#kiosco`, `#dashboard` (tabs: `#dashboard/pagos`, etc.). Sin router de servidor.
+- Navegación por estado + hash con el modo como prefijo: `#cliente/explorar`, `#cliente/3d`, `#cliente/concierge`, `#cliente/kiosco`, `#agencia/operaciones`, `#agencia/call-center`, `#agencia/pagos`, `#agencia/comisiones`, `#agencia/sistemas`, `#agencia/concierge`. Los hashes antiguos (`#explorar`, `#dashboard/pagos`…) se normalizan. La URL raíz abre `#cliente/explorar`. Sin router de servidor.
 - `vite.config.ts` usa `base: './'`. Los assets se referencian con rutas relativas.
 - MapLibre usa estilos vectoriales públicos **sin token** (CARTO Positron / OpenFreeMap).
 - Fotos: `src/services/pexels.ts` trae un catálogo curado de URLs directas de `images.pexels.com` (`?auto=compress&cs=tinysrgb&w=800`) que funciona sin clave. `VITE_PEXELS_API_KEY` es opcional (búsquedas dinámicas con caché en memoria y `localStorage`); el despliegue no la usa porque quedaría expuesta en el bundle. Las fotos nuevas se revisan una a una antes de añadirlas al catálogo.
@@ -69,14 +73,15 @@ src/
   lib/                       format (dinero, horas), agency (lógica pura), lineItems, ai (opcional)
   store/useAgencyStore.ts    Zustand: datos + navegación + panel/paleta/avisos (`useAgency()` para vistas)
   store/reducer.ts           Reductor puro; cada acción registra "Actividad de agentes"
-  store/navigation.ts        Rutas por hash
+  store/navigation.ts        Rutas por hash (modo cliente/agencia + vista)
   components/ui/             Rail, Topbar, CommandPalette (Ctrl+K), SlideOverDrawer, ToastStack,
                              SegmentedControl, SplitFlapText, Photo, AnimatedNumber, ActivityPanel, primitives, icons
   components/map/            TravelMap3D (MapLibre GL + Turf; se carga con React.lazy)
   scenes3d/                  TravelCanvas3D (cámara, ambiente Día/Atardecer/Noche, océano), CruiseScene3D,
                              GalapagosScene3D, ResortScene3D, kit (materiales, hotspots), poses (cámaras, sin Three)
   views/                     ExploreView, Explore3DView, ConciergeView, KioskView
-  views/kiosk/               data (vuelo de la pasajera, servicios del tótem), Holo (asistente, ecualizador, malla facial), QR
+  views/kiosk/               data (vuelo de la pasajera, servicios del tótem), Holo (asistente, ecualizador, malla facial), QR,
+                             KioskLeads (leads y ventas del tótem para el Panel Agencia)
   views/dashboard/           DashboardView + OperationsTab, CallCenterTab, PaymentsTab, CommissionsTab, SystemsTab
 legacy-App.jsx               Prototipo original (referencia; no se compila ni se despliega)
 ```

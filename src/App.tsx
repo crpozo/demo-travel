@@ -2,17 +2,17 @@ import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, 
 import { createPortal } from "react-dom";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import type { ViewId } from "@/types/agency";
-import { ST, TABS } from "@/data/seed";
+import { ST } from "@/data/seed";
 import { initAI } from "@/lib/ai";
-import { parseRoute } from "@/store/navigation";
+import { VIEW_IDS, hashOf, parseRoute } from "@/store/navigation";
 import { useAgencyStore } from "@/store/useAgencyStore";
 import { ActivityPanel } from "@/components/ui/ActivityPanel";
 import { CommandPalette, type PaletteItem } from "@/components/ui/CommandPalette";
-import { Rail, VIEWS } from "@/components/ui/Rail";
+import { AGENCY_NAV, CLIENT_NAV, Rail } from "@/components/ui/Rail";
 import { GuidedTour } from "@/components/ui/GuidedTour";
 import { ToastStack } from "@/components/ui/ToastStack";
 import { Topbar } from "@/components/ui/Topbar";
-import { FolderOpen, LayoutGrid, PanelRightClose, PanelRightOpen, Phone } from "@/components/ui/icons";
+import { FolderOpen, PanelRightClose, PanelRightOpen, Phone } from "@/components/ui/icons";
 import { ConciergeView } from "@/views/ConciergeView";
 import { ExploreView } from "@/views/ExploreView";
 import { KioskView } from "@/views/KioskView";
@@ -27,10 +27,10 @@ type Hosts = Record<ViewId, HTMLDivElement>;
 /** Un contenedor DOM estable por vista: la vista vive ahí siempre y solo cambia de sitio. */
 const makeHosts = (): Hosts => {
   const h = {} as Hosts;
-  VIEWS.forEach((v) => {
+  VIEW_IDS.forEach((v) => {
     const d = document.createElement("div");
     d.className = "min-h-full";
-    h[v.id] = d;
+    h[v] = d;
   });
   return h;
 };
@@ -50,6 +50,7 @@ function ViewSlot({ node }: { node: HTMLDivElement }) {
 }
 
 export default function App() {
+  const mode = useAgencyStore((s) => s.mode);
   const view = useAgencyStore((s) => s.view);
   const tab = useAgencyStore((s) => s.tab);
   const panel = useAgencyStore((s) => s.panelOpen);
@@ -66,13 +67,20 @@ export default function App() {
     mainRef.current?.scrollTo(0, 0);
   }, [tab]);
   useEffect(() => {
+    // La URL raíz entra al Portal Viajero: se normaliza a "#cliente/explorar" sin añadir historial.
+    const st = useAgencyStore.getState();
+    const want = "#" + hashOf({ mode: st.mode, view: st.view, tab: st.view === "dashboard" ? st.tab : null });
+    if (window.location.hash !== want) window.history.replaceState(null, "", want);
+  }, []);
+  useEffect(() => {
     const f = () => useAgencyStore.getState().applyRoute(parseRoute(window.location.hash.slice(1)), true);
     window.addEventListener("hashchange", f);
     return () => window.removeEventListener("hashchange", f);
   }, []);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      // Expedientes y comandos: solo en el Panel Agencia.
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k" && useAgencyStore.getState().mode === "agencia") {
         e.preventDefault();
         useAgencyStore.getState().togglePalette();
       }
@@ -82,10 +90,10 @@ export default function App() {
   }, []);
 
   const items = useMemo<PaletteItem[]>(() => {
-    const { go, setTab, openExp, setFocus, togglePanel } = useAgencyStore.getState();
+    const { go, setTab, openExp, setFocus, togglePanel, applyRoute } = useAgencyStore.getState();
     return [
-      ...VIEWS.map((v) => ({ id: "v-" + v.id, group: "Vistas", label: v.label, hint: v.id === "dashboard" ? "Administración" : "Viajero", icon: v.icon, run: () => go(v.id) })),
-      ...TABS.map((t) => ({ id: "t-" + t.id, group: "Dashboard", label: t.label, hint: "Dashboard", icon: LayoutGrid, run: () => setTab(t.id) })),
+      ...AGENCY_NAV.map((v) => ({ id: "v-" + v.key, group: "Panel Agencia", label: v.label, hint: "Agencia", icon: v.icon, run: () => applyRoute(v.route) })),
+      ...CLIENT_NAV.map((v) => ({ id: "c-" + v.key, group: "Portal Viajero", label: v.label, hint: "Ver como viajero", icon: v.icon, run: () => applyRoute(v.route) })),
       ...clients.map((c) => {
         const t = trips.find((x) => x.clientId === c.id);
         const dest = c.kind === "prospecto" ? "call-center" : c.kind === "corporativo" ? "pagos" : c.kind === "familia" ? "operaciones" : "concierge";
@@ -97,7 +105,7 @@ export default function App() {
           icon: FolderOpen,
           run: () => {
             if (dest === "concierge") setFocus(c.id);
-            go(dest);
+            go(dest === "concierge" ? "agencia/concierge" : dest);
             openExp(c.id);
           },
         };
@@ -139,7 +147,7 @@ export default function App() {
         <Topbar />
         <div className="flex-1 flex min-h-0">
           <main ref={mainRef} className="cq flex-1 overflow-y-auto scr cv min-w-0">
-            {VIEWS.map((v) => createPortal(views[v.id], hosts[v.id], v.id))}
+            {VIEW_IDS.map((v) => createPortal(views[v], hosts[v], v))}
             <AnimatePresence mode="wait" initial={false} onExitComplete={() => mainRef.current?.scrollTo(0, 0)}>
               <motion.div key={view} className="min-h-full" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6, transition: { duration: 0.12, ease: "easeIn" } }} transition={{ type: "spring", stiffness: 300, damping: 32 }}>
                 <ViewSlot node={hosts[view]} />
@@ -153,13 +161,16 @@ export default function App() {
               </footer>
             )}
           </main>
-          <aside aria-label="Panel lateral" className={"sf overflow-hidden shrink-0 " + (panel ? "bl" : "")} style={{ width: panel ? 340 : 0, transition: "width .28s cubic-bezier(.22,1,.36,1)" }}>
-            <ActivityPanel />
-          </aside>
+          {/* "Actividad de agentes" solo existe en el Panel Agencia. */}
+          {mode === "agencia" && (
+            <aside aria-label="Actividad de agentes" className={"sf overflow-hidden shrink-0 " + (panel ? "bl" : "")} style={{ width: panel ? 340 : 0, transition: "width .28s cubic-bezier(.22,1,.36,1)" }}>
+              <ActivityPanel />
+            </aside>
+          )}
         </div>
       </div>
       <div id="mv-portal" />
-      {pal && <CommandPalette items={items} onClose={() => useAgencyStore.getState().setPalette(false)} />}
+      {pal && mode === "agencia" && <CommandPalette items={items} onClose={() => useAgencyStore.getState().setPalette(false)} />}
       <GuidedTour />
       <ToastStack />
     </div>

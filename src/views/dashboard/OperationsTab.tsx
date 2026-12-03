@@ -11,6 +11,7 @@ import { useAgency } from "@/store/useAgencyStore";
 import { Inbox } from "@/components/ui/icons";
 import { ImportDrawer } from "./operations/ImportDrawer";
 import { TripDrawer } from "./operations/TripDrawer";
+import { KioskLeads } from "../kiosk/KioskLeads";
 
 /** Lado del código de aeropuerto para que no se pisen en el Caribe. */
 const CODE_SIDE: Record<string, MapPoint["side"]> = { cancun: "left", crucero: "top", puntacana: "right", galapagos: "left", orlando: "top" };
@@ -220,6 +221,7 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
             </div>
           </div>
         </div>
+        <KioskLeads />
       </div>
       <TripDrawer pnr={shown ? open : null} onClose={close} />
       <ImportDrawer open={shown && imp} onClose={closeImp} onCreated={created} />

@@ -36,7 +36,7 @@ export function TravelDay({ m }: { m: DepositReceipt }) {
       (1000 + (seed % 9000));
   const hora = m.hora || "08:20";
   return (
-    <div className="fi self-start flex flex-wrap items-start gap-5" role="group" aria-label={`Tu día de viaje · ${m.pnr}`}>
+    <div className="fi self-start flex flex-wrap items-start gap-5" role="group" aria-label="Tu día de viaje">
       <div className="phone" aria-hidden="false">
         <div className="pnotch" />
         <div className="tday">

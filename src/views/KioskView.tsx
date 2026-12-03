@@ -7,8 +7,8 @@ import type { KioskSale } from "@/types/agency";
 import { fmt, hhmm, uid } from "@/lib/format";
 import { nextPnr } from "@/lib/agency";
 import { useAgency } from "@/store/useAgencyStore";
-import { ArrowRight, Check, Monitor, Plane } from "@/components/ui/icons";
-import { Dot, MetricStrip, Status, TripStatus } from "@/components/ui/primitives";
+import { Check, Monitor, Plane } from "@/components/ui/icons";
+import { Dot, Status } from "@/components/ui/primitives";
 import { Seg } from "@/components/ui/SegmentedControl";
 import { SplitFlap } from "@/components/ui/SplitFlapText";
 import { FLIGHTS, FLIGHT_KEYS, PASSENGER, SERVICES, type FlightKey, type KioskService } from "./kiosk/data";
@@ -44,7 +44,7 @@ const quitoTime = (): string => {
 const code = () => "VIP-" + Math.random().toString(36).slice(2, 6).toUpperCase();
 
 export function KioskView() {
-  const { state: s, dispatch, toast, go, setFocus } = useAgency();
+  const { state: s, dispatch, toast } = useAgency();
   const [fk, setFk] = useState<FlightKey>("delayed");
   const [phase, setPhase] = useState<Phase>("idle");
   const [cam, setCam] = useState(false);
@@ -131,7 +131,7 @@ export function KioskView() {
     setSale(x);
     setPhase("done");
     say(sv.done);
-    toast(sv.amount ? `${sv.item} cobrado a ${PASSENGER.name}: ${fmt(sv.amount)} con Enlace de pago seguro.` : `Cotización creada para ${PASSENGER.name}${trip ? " con " + trip.pnr : ""}.`);
+    toast(sv.amount ? `${sv.item}: ${fmt(sv.amount)} pagado con Enlace de pago seguro.` : "Listo: un asesor te enviará tu cotización por WhatsApp.");
   };
 
   const listen = () => {
@@ -168,17 +168,8 @@ export function KioskView() {
     setLine("Acércate a la pantalla y te reconozco en un segundo.");
   };
 
-  /* ---------- panel de control ---------- */
-  const leads = s.clients.filter((c) => c.source === "Kiosco UIO");
-  const paid = s.kioskSales.filter((x) => x.amount > 0);
-  const quotes = s.kioskSales.filter((x) => !x.amount);
-  const rows = [
-    ...s.kioskSales.map((x) => ({ k: x.id, ts: x.ts, clientId: x.clientId, name: x.name, what: x.item + (x.via === "voz" ? " · por voz" : ""), right: x.amount ? <span className="nm text-xs ink">{fmt(x.amount)}</span> : <Status k="warn">Cotización</Status> })),
-    ...leads.map((l) => {
-      const t = s.trips.find((x) => x.clientId === l.id);
-      return { k: l.id, ts: l.createdAt || "", clientId: l.id, name: l.name, what: (l.prize || "Lead") + (t ? " · " + t.pnr : ""), right: t ? <TripStatus st={t.status} /> : null };
-    }),
-  ].sort((a, b) => b.ts.localeCompare(a.ts));
+  /* ---------- compras de la pasajera en esta visita ---------- */
+  const mine = s.kioskSales.filter((x) => x.clientId === PASSENGER.id);
 
   const flightBlock = (
     <div className="px-3.5 py-2.5 bb shrink-0">
@@ -331,40 +322,22 @@ export function KioskView() {
           <span className="lbl">Estado del vuelo</span>
           <Seg value={fk} onChange={pickFlight} options={FLIGHT_KEYS.map((k) => [k, FLIGHTS[k].tab] as const)} ariaLabel="Estado del vuelo" buttonStyle={{ padding: "5px 9px" }} />
         </div>
-        <div className="shrink-0 kpi2">
-          <MetricStrip
-            items={[
-              { n: s.stats.personas, l: "Pasajeros reconocidos" },
-              { n: paid.reduce((a, x) => a + x.amount, 0), f: fmt, l: "Vendido en el tótem" },
-              { n: paid.length, l: "Compras en pantalla" },
-              { n: leads.length + quotes.length, l: "Leads y cotizaciones" },
-            ]}
-          />
-        </div>
         <div className="px-5 py-3 bb shrink-0">
-          <h2 className="text-sm font-semibold">Leads y ventas del kiosco</h2>
+          <h2 className="text-sm font-semibold">Tus compras en el tótem</h2>
         </div>
         <ul className="dv flex-1 min-h-0 overflow-y-auto scr">
-          {rows.map((r) => (
-            <li key={r.k} className="fi px-5 py-2.5 text-sm">
+          {mine.length === 0 && <li className="px-5 py-3 text-sm mut">Elige una acción rápida en el tótem o pídela por voz.</li>}
+          {mine.map((x) => (
+            <li key={x.id} className="fi px-5 py-2.5 text-sm">
               <div className="flex justify-between gap-3">
-                <span className="font-semibold truncate">{r.name}</span>
-                <span className="nm text-xs mut">{r.ts}</span>
+                <span className="font-semibold truncate">{x.item}</span>
+                {x.amount ? <span className="nm text-xs ink">{fmt(x.amount)}</span> : <Status k="act">Asesor en camino</Status>}
               </div>
-              <div className="flex justify-between items-center gap-3 mt-0.5">
-                <span className="mut text-xs truncate">{r.what}</span>
-                {r.right}
+              <div className="mut text-xs mt-0.5">
+                <span className="nm">{x.ts}</span>
+                {x.via === "voz" ? " · pedido por voz" : " · en pantalla"}
+                {x.amount ? " · Enlace de pago seguro" : " · te escribimos por WhatsApp"}
               </div>
-              <button
-                className="lnk text-xs font-medium mt-1 inline-flex items-center gap-1"
-                onClick={() => {
-                  setFocus(r.clientId);
-                  go("concierge");
-                }}
-              >
-                {"Atender en Concierge "}
-                <ArrowRight size={12} />
-              </button>
             </li>
           ))}
         </ul>

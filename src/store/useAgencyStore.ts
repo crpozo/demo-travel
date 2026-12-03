@@ -1,10 +1,10 @@
 /* Store único (Zustand): datos de la agencia + navegación por hash + shell (panel, paleta, avisos). */
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
-import type { AgencyAction, AgencyState, DashboardTabId, Route, Toast, ToastKind, ViewId } from "@/types/agency";
+import type { AgencyAction, AgencyState, AppMode, DashboardTabId, Route, Toast, ToastKind, ViewId } from "@/types/agency";
 import { INITIAL } from "@/data/seed";
 import { uid } from "@/lib/format";
-import { hashOf, parseRoute } from "@/store/navigation";
+import { AGENCY_HOME, CLIENT_HOME, hashOf, parseRoute } from "@/store/navigation";
 import { reducer } from "@/store/reducer";
 
 const TOAST_MS = 3500;
@@ -13,13 +13,23 @@ const initialRoute = (): Route => {
   try {
     return parseRoute(window.location.hash.slice(1));
   } catch {
-    return { view: "explorar", tab: null };
+    return CLIENT_HOME;
   }
 };
+
+/** Acciones del Portal Viajero que la agencia debe ver: cotización (también desde 3D),
+    solicitud o pago de reserva y lead o compra en el kiosco. */
+const NOTIFY = new Set<AgencyAction["type"]>(["QUOTE_UPSERT", "HITL_PREPARE", "QUOTE_CONFIRM", "LEAD_CAPTURE", "KIOSK_SALE"]);
 
 export interface AgencyStore {
   /** Datos de negocio: clientes, viajes, movimientos bancarios, actividad de agentes. */
   data: AgencyState;
+  /** Portal Viajero o Panel Agencia. */
+  mode: AppMode;
+  /** Acciones nuevas del Portal Viajero que la agencia aún no ha visto (badge "+n"). */
+  unseen: number;
+  /** Última ruta visitada en cada modo, para volver a ella al cambiar de modo. */
+  last: Record<AppMode, Route>;
   view: ViewId;
   tab: DashboardTabId;
   /** Panel lateral "Actividad de agentes". Cerrado por defecto en vistas de cliente. */
@@ -31,8 +41,10 @@ export interface AgencyStore {
   tour: number | null;
 
   dispatch: (a: AgencyAction) => void;
-  /** Navega a una vista ("explorar", "3d", "concierge", "kiosco", "dashboard") o a un tab del dashboard ("pagos"…). */
+  /** Navega a una vista ("explorar", "3d", "concierge", "kiosco") o a una sección de la agencia ("pagos"…).
+      "concierge" se queda en el modo actual. */
   go: (id: string) => void;
+  setMode: (m: AppMode) => void;
   setTab: (t: DashboardTabId) => void;
   applyRoute: (r: Route, fromHash?: boolean) => void;
   toast: (text: string, k?: ToastKind) => void;
@@ -53,35 +65,44 @@ const r0 = initialRoute();
 
 export const useAgencyStore = create<AgencyStore>()((set, get) => ({
   data: INITIAL,
+  mode: r0.mode,
+  unseen: 0,
+  last: { cliente: r0.mode === "cliente" ? r0 : CLIENT_HOME, agencia: r0.mode === "agencia" ? r0 : AGENCY_HOME },
   view: r0.view,
   tab: r0.tab || "operaciones",
-  panelOpen: r0.view === "dashboard" && wide(1280),
+  panelOpen: r0.mode === "agencia" && wide(1280),
   paletteOpen: false,
   toasts: [],
   aiOn: false,
   tour: null,
 
-  dispatch: (a) => set((s) => ({ data: reducer(s.data, a) })),
+  dispatch: (a) => set((s) => ({ data: reducer(s.data, a), unseen: s.mode === "cliente" && NOTIFY.has(a.type) ? s.unseen + 1 : s.unseen })),
 
   applyRoute: (r, fromHash = false) => {
     const prev = get();
-    const next: Partial<AgencyStore> = { view: r.view };
-    if (prev.view !== r.view) {
-      if (r.view === "dashboard") next.panelOpen = wide(1100);
-      else if (prev.view === "dashboard") next.panelOpen = false;
+    const route: Route = { ...r, tab: r.view === "dashboard" ? r.tab || prev.tab : null };
+    const next: Partial<AgencyStore> = { mode: r.mode, view: r.view, last: { ...prev.last, [r.mode]: route } };
+    if (prev.mode !== r.mode) {
+      // El panel "Actividad de agentes" solo existe en el Panel Agencia; entrar limpia el badge.
+      next.panelOpen = r.mode === "agencia" && wide(1100);
+      if (r.mode === "agencia") next.unseen = 0;
+      if (r.mode === "cliente") next.paletteOpen = false;
     }
     if (r.tab) next.tab = r.tab;
     set(next);
     if (!fromHash) {
       try {
-        window.location.hash = hashOf(r.view, r.tab || prev.tab);
+        window.location.hash = hashOf(route);
       } catch {
         /* sin acceso a location: la navegación por estado sigue funcionando */
       }
     }
   },
-  go: (id) => get().applyRoute(id === "dashboard" ? { view: "dashboard", tab: null } : parseRoute(id)),
-  setTab: (t) => get().applyRoute({ view: "dashboard", tab: t }),
+  go: (id) => get().applyRoute(parseRoute(id, get().mode)),
+  setMode: (m) => {
+    if (m !== get().mode) get().applyRoute(get().last[m]);
+  },
+  setTab: (t) => get().applyRoute({ mode: "agencia", view: "dashboard", tab: t }),
 
   toast: (text, k = "ok") => {
     const id = uid();

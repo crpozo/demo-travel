@@ -25,7 +25,7 @@ interface SystemNode {
 export const SYS: SystemNode[] = [
   { t: "ERP propio", v: "pagos", srv: "erp-core", perm: "write-gated", scope: "Clientes, viajes, facturas SRI", hoy: "Reservas, clientes y proveedores en un solo sistema.", next: "Clientes, viajes y facturas SRI se consultan y actualizan solos; facturar requiere confirmación." },
   { t: "Concierge", v: "concierge", srv: "concierge", perm: "write-gated", scope: "Cotizaciones y cobros", hoy: "Chat en construcción que solo cotiza.", next: "Cotiza, confirma y cobra el 30% en la conversación con aprobación del cliente." },
-  { t: "Kiosco UIO", v: "kiosco", srv: "kiosco-uio", perm: "write-gated", scope: "Solo crea leads", hoy: "Stand con premios y personal.", next: "Cada partida crea cliente y viaje en estado lead." },
+  { t: "Kiosco UIO", v: "operaciones", srv: "kiosco-uio", perm: "write-gated", scope: "Solo crea leads", hoy: "Stand con premios y personal.", next: "Cada partida crea cliente y viaje en estado lead." },
   { t: "Call center", v: "call-center", srv: "callcenter", perm: "write-gated", scope: "Notas y extras del viaje", hoy: "Asesores con el ERP abierto.", next: "Copiloto que llena el viaje y alerta a supervisión." },
   { t: "Comisiones", v: "comisiones", srv: "rewards", perm: "write-gated", scope: "Acciones sugeridas", hoy: "Tablero de ganancias por vendedor.", next: "Comisión proyectada calculada desde los viajes." },
   { t: "Pagos", v: "pagos", srv: "bancos", perm: "write-gated", scope: "Conciliación con aprobación humana", hoy: "Integración bancaria funcionando.", next: "Conciliación con aprobación humana de los casos dudosos." },

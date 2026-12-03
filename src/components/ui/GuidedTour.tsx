@@ -40,7 +40,7 @@ export function GuidedTour() {
     const { view } = STEPS[step];
     const st = useAgencyStore.getState();
     if (view === "dashboard") st.setTab("operaciones");
-    else st.go(view);
+    else st.applyRoute({ mode: "cliente", view, tab: null });
     const t = window.setTimeout(() => {
       const main = document.querySelector("main"),
         r = target(view)?.getBoundingClientRect();

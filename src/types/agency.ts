@@ -262,7 +262,10 @@ export type AgencyAction =
 /* ---------- navegación ---------- */
 export type ViewId = "explorar" | "3d" | "concierge" | "kiosco" | "dashboard";
 export type DashboardTabId = "operaciones" | "call-center" | "pagos" | "comisiones" | "sistemas";
+/** Experiencia activa: Portal Viajero (cliente) o Panel Agencia (back-office). */
+export type AppMode = "cliente" | "agencia";
 export interface Route {
+  mode: AppMode;
   view: ViewId;
   tab: DashboardTabId | null;
 }

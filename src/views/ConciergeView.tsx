@@ -1,7 +1,7 @@
 /* Concierge IA: chat con el viajero, propuesta editable y reserva con aprobación del asesor. */
 import { useEffect, useRef, useState, type KeyboardEvent, type SetStateAction } from "react";
 import { AnimatePresence } from "framer-motion";
-import { ArrowRight, CornerDownLeft, Lock, Send } from "@/components/ui/icons";
+import { CornerDownLeft, Send } from "@/components/ui/icons";
 import { Status } from "@/components/ui/primitives";
 import { DEST } from "@/data/seed";
 import { buildItems, clientOf, isQuote, nextPnr, parseQuery, searchTrip, sellerName, sum, tripOf } from "@/lib/agency";
@@ -34,7 +34,8 @@ export function ConciergeView() {
   const [input, setInput] = useState("");
   const [chips, setChips] = useState<string[]>([]);
   const [rk, setRk] = useState(0);
-  const [aud, setAud] = useState<Audience>("cliente");
+  // La audiencia la fija la experiencia: Portal Viajero = vista cliente; Panel Agencia = vista asesor.
+  const aud: Audience = useAgencyStore((st) => st.mode) === "agencia" ? "asesor" : "cliente";
   const seedRef = useRef<number | null>(null);
   const [extras, setExtras] = useState<LineItem[]>([]);
   const [hitl, setHitl] = useState<ApprovalFlow>(HITL0);
@@ -159,8 +160,7 @@ export function ConciergeView() {
     if (needQuote() || !pnr) return;
     dispatch({ type: "HITL_PREPARE", pnr, items, mode, clientId: c.id });
     setHitl({ step: 1, mode, done: null });
-    setAud("asesor");
-    add({ k: "sys", text: `Reserva ${pnr} preparada (${mode === "deposit" ? "depósito 30%" : "bloqueo " + HOLD_H + " h"}). Pendiente de revisión del asesor.` });
+    add({ k: "sys", text: `Reserva preparada (${mode === "deposit" ? "depósito 30%" : "bloqueo " + HOLD_H + " h"}). Pendiente de revisión del asesor.` });
   }
   function review() {
     dispatch({ type: "HITL_REVIEW", clientId: c.id, summary: `Asesor revisó ${pnr}: neto ${fmt(net)}, margen ${mgp.toFixed(1)}%, ${hitl.mode === "deposit" ? "depósito " + fmt(tot * 0.3) : "bloqueo hasta " + expiry()}` });
@@ -172,13 +172,13 @@ export function ConciergeView() {
       const ref = "VCH " + (665000 + Math.floor(Math.random() * 900));
       dispatch({ type: "QUOTE_CONFIRM", pnr, items, ref });
       add({ k: "ok", pnr, dep: Math.round(tot * 0.3), tot, dest: cur.d.n, code: cur.d.c, client: c.name, mes: cur.mes, pax: cur.ad + cur.ni, mode: "deposit", air: cur.flights[sel.f].air, hora: cur.flights[sel.f].hora, hotel: cur.hotels[sel.h].n });
-      add({ k: "a", text: `Listo. ${pnr} está confirmada y el recibo llegó por WhatsApp. ${sellerName(s, c.seller || "gabriela")} te llama mañana para afinar detalles.` });
+      add({ k: "a", text: `Listo. Tu viaje a ${cur.d.n} está confirmado y el recibo llegó por WhatsApp. ${sellerName(s, c.seller || "gabriela")} te llama mañana para afinar detalles.` });
       toast(`${pnr} abonada: saldo, Pagos y Comisiones actualizados.`);
     } else {
       const until = expiry();
       dispatch({ type: "QUOTE_HOLD_CONFIRM", pnr, items, until, clientId: c.id });
       add({ k: "ok", pnr, dep: 0, tot, dest: cur.d.n, code: cur.d.c, client: c.name, mes: cur.mes, pax: cur.ad + cur.ni, mode: "hold", until });
-      add({ k: "a", text: `Listo, bloqueé la tarifa de ${pnr} hasta el ${until}. Cuando quieras confirmamos con el 30%.` });
+      add({ k: "a", text: `Listo, bloqueé tu tarifa a ${cur.d.n} hasta el ${until}. Cuando quieras confirmamos con el 30%.` });
       toast(`${pnr} bloqueada hasta el ${until}.`);
     }
     setHitl((h) => ({ ...h, step: 3, done: h.mode }));
@@ -194,8 +194,7 @@ export function ConciergeView() {
         return;
       }
       dispatch({ type: "WA_SEND", pnr, clientId: c.id, total: tot });
-      add({ k: "sys", text: `Propuesta ${pnr} enviada por WhatsApp, sin costos internos.` });
-      setAud("cliente");
+      add({ k: "sys", text: "Propuesta enviada por WhatsApp." });
       toast("Propuesta enviada por WhatsApp.");
     }
   }
@@ -252,19 +251,6 @@ export function ConciergeView() {
               </div>
             )}
           </div>
-          <button className="text-xs mut hv rounded-md px-2 py-1 inline-flex items-center gap-1.5" aria-pressed={adv} onClick={() => setAud((a) => (a === "cliente" ? "asesor" : "cliente"))} title="Cambiar de vista">
-            {aud === "cliente" ? (
-              <>
-                <Lock size={12} />
-                Vista asesor
-              </>
-            ) : (
-              <>
-                <ArrowRight size={12} style={{ transform: "rotate(180deg)" }} />
-                Volver a vista cliente
-              </>
-            )}
-          </button>
           {adv && <Status k={aiOn ? "act" : "off"}>{aiOn ? "IA en vivo" : "Respuestas de guion"}</Status>}
         </div>
         <div ref={scRef} data-tour="concierge" className="chat cq flex-1 overflow-y-auto scr px-6 pt-4 pb-5 flex flex-col gap-3 cv">
