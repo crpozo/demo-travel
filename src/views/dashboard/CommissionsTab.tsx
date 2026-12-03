@@ -205,8 +205,8 @@ export function CommissionsTab() {
                       return (
                         <li key={t.pnr} className={"px-3 py-2 flex items-center justify-between gap-2 " + (on ? "sb" : "")}>
                           <span className="flex items-center gap-2">
-                            <span className="flex items-center justify-center rounded" style={{ width: 16, height: 16, border: "1px solid " + (on ? "#14140F" : "#D2D2C8"), background: on ? "#14140F" : "#FFFFFF" }}>
-                              {on && <Check size={11} color="#FAFAF5" strokeWidth={3} />}
+                            <span className="flex items-center justify-center rounded" style={{ width: 16, height: 16, border: "1px solid " + (on ? "#14140F" : "#E5E7EB"), background: on ? "#14140F" : "#FFFFFF" }}>
+                              {on && <Check size={11} color="#FFFFFF" strokeWidth={3} />}
                             </span>
                             <span className="nm">{t.pnr}</span>
                             <span className="mut">{clientOf(s, t.clientId)?.name}</span>

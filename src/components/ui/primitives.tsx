@@ -25,7 +25,7 @@ export const TripStatus = ({ st }: { st: TripStatusKey }) => <Status k={ST[st][1
 
 /** Etiqueta de paridad de tarifa frente a portales públicos (OTA). */
 export const ParBadge = ({ p }: { p: RateParity }) => (
-  <span className="inline-flex items-center gap-1.5 rounded-full px-2 text-xs font-medium whitespace-nowrap" style={{ border: "1px solid #D2D2C8", background: "#FFFFFF", lineHeight: "20px" }}>
+  <span className="inline-flex items-center gap-1.5 rounded-full px-2 text-xs font-medium whitespace-nowrap" style={{ border: "1px solid #E5E7EB", background: "#FFFFFF", lineHeight: "20px" }}>
     <Dot k={PAR_LBL[p][1]} size={6} />
     {PAR_LBL[p][0]}
   </span>

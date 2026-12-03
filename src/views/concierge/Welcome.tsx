@@ -94,7 +94,7 @@ export function Welcome({ c, greeting, starts, onStart }: Props) {
                     }}
                   />
                 ) : (
-                  <button className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm mut hv" style={{ border: "1px dashed #D2D2C8" }} onClick={() => setAdding(true)}>
+                  <button className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm mut hv" style={{ border: "1px dashed #E5E7EB" }} onClick={() => setAdding(true)}>
                     <Plus size={12} />
                     Añadir
                   </button>

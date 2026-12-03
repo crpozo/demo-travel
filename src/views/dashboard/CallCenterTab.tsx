@@ -417,7 +417,7 @@ export function CallCenterTab() {
                 <Status k={sc}>{last < -0.2 ? "Dudando" : last > 0.5 ? "Entusiasmado" : last > 0.15 ? "Interesado" : "Neutral"}</Status>
               </div>
               <svg viewBox="0 0 300 64" width="100%" height="64" preserveAspectRatio="none" aria-label={"Ánimo del cliente durante la llamada"}>
-                <line x1="0" y1="32" x2="300" y2="32" stroke="#D2D2C8" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />
+                <line x1="0" y1="32" x2="300" y2="32" stroke="#E5E7EB" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />
                 <polyline points={pts} fill="none" stroke={SEM[sc]} strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
               </svg>
             </div>
@@ -426,7 +426,7 @@ export function CallCenterTab() {
               <ul className="flex flex-col gap-1.5 text-sm">
                 {CHK.map(([k, t]) => (
                   <li key={k} className={"flex items-center gap-2 " + (chk.has(k) ? "ink" : "mut")}>
-                    <span className="flex items-center justify-center rounded-full" style={{ width: 16, height: 16, border: "1px solid " + (chk.has(k) ? SEM.ok : "#D2D2C8"), background: chk.has(k) ? SEM.ok : "transparent" }}>
+                    <span className="flex items-center justify-center rounded-full" style={{ width: 16, height: 16, border: "1px solid " + (chk.has(k) ? SEM.ok : "#E5E7EB"), background: chk.has(k) ? SEM.ok : "transparent" }}>
                       {chk.has(k) && <Check size={11} color="#fff" strokeWidth={3} />}
                     </span>
                     {t}

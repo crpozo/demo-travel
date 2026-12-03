@@ -1,96 +1,81 @@
-/* Datos ilustrativos del kiosco UIO: estados de vuelo de la demo y viajeros simulados. */
+/* Datos ilustrativos del tótem del aeropuerto UIO: pasajera reconocida, estados de su vuelo
+   y servicios que puede comprar en pantalla o por voz. */
 import type { DestKey, SemKey } from "@/types/agency";
 
 export type FlightKey = "ontime" | "delayed" | "tight";
-
-export interface KioskOffer {
-  kind: string;
-  title: string;
-  body: string;
-  price: string;
-  benefit: string;
-}
+export type ServiceId = "sala" | "ventana" | "crucero";
 
 export interface KioskFlight {
-  board: string;
   tab: string;
+  board: string;
   st: SemKey;
-  code: string;
-  route: string;
-  gate: string;
-  time: string;
   status: string;
+  gate: string;
+  boarding: string;
+  departs: string;
   note: string;
-  destKey: DestKey;
-  offer: KioskOffer;
+  /** Servicio que la asistente recomienda primero. */
+  pick: ServiceId;
+  /** Lo que dice la asistente al reconocer a la pasajera. */
+  say: string;
 }
+
+export const PASSENGER = { id: "sofia", name: "Sofía Guerrero", tier: "Pasajera VIP", seat: "14C", code: "AV 8374", route: "UIO → MIA" };
 
 export const FLIGHTS: Record<FlightKey, KioskFlight> = {
   ontime: {
-    board: "A TIEMPO",
     tab: "A tiempo",
+    board: "A TIEMPO",
     st: "ok",
-    code: "AV 8374",
-    route: "UIO → MIA",
-    gate: "Puerta A4",
-    time: "13:45",
-    status: "Vuelo a tiempo",
-    note: "Embarque 13:05",
-    destKey: "crucero",
-    offer: {
-      kind: "Paquete exprés",
-      title: "Crucero por el Caribe desde Miami",
-      body: "8 noches con cabina con balcón y traslado puerto–aeropuerto. Reserva desde el avión por WhatsApp.",
-      price: "desde $2.920 por persona",
-      benefit: "Paquete exprés Caribe",
-    },
+    status: "A tiempo",
+    gate: "A4",
+    boarding: "13:05",
+    departs: "13:45",
+    note: "Embarque prioritario · grupo 1",
+    pick: "ventana",
+    say: "Tu vuelo sale a tiempo. Hay una ventana libre en la fila 7, ¿la quieres?",
   },
   delayed: {
-    board: "DEMORADO +1H40",
     tab: "Demorado",
+    board: "DEMORADO +1H40",
     st: "warn",
-    code: "KL 752",
-    route: "UIO → AMS → ATH",
-    gate: "Puerta A9",
-    time: "15:20",
-    status: "Vuelo demorado +1h 40m",
-    note: "Nueva salida 17:00",
-    destKey: "grecia",
-    offer: {
-      kind: "Asistencia inmediata",
-      title: "Acceso a Sala VIP + reprotección asistida",
-      body: "Tu conexión a Atenas queda en riesgo. Un asesor revisa la reprotección con KLM mientras esperas en la sala.",
-      price: "Sin costo para clientes Marketing VIP",
-      benefit: "Sala VIP + reprotección",
-    },
+    status: "Demorado +1 h 40",
+    gate: "A4",
+    boarding: "14:45",
+    departs: "15:25",
+    note: "Nueva salida 15:25",
+    pick: "sala",
+    say: "Tu vuelo se demoró 1 h 40. Te espero en la Sala VIP con el pase a $45.",
   },
   tight: {
-    board: "CONEXIÓN 45 MIN",
     tab: "Conexión ajustada",
+    board: "CONEXIÓN 50 MIN",
     st: "bad",
-    code: "CM 432",
-    route: "UIO → PTY → CUN",
-    gate: "Puerta A2",
-    time: "11:10",
-    status: "Conexión ajustada · 45 min en PTY",
-    note: "Llegada PTY 13:05 · sale 13:50",
-    destKey: "cancun",
-    offer: {
-      kind: "Beneficio VIP",
-      title: "Fast track y asistencia de conexión en Tocumen",
-      body: "Un agente te espera en la puerta para llevarte a la conexión a Cancún. Si la pierdes, te reprotegemos sin costo.",
-      price: "Incluido con tu código VIP",
-      benefit: "Fast track en PTY",
-    },
+    status: "Conexión ajustada en MIA",
+    gate: "A2",
+    boarding: "12:55",
+    departs: "13:35",
+    note: "Llega MIA 18:10 · conexión 19:00",
+    pick: "crucero",
+    say: "Tu conexión en Miami es corta. Un asesor puede dejarte el crucero listo al llegar.",
   },
 };
-
 export const FLIGHT_KEYS = Object.keys(FLIGHTS) as FlightKey[];
 
-/** [nombre, WhatsApp] de los viajeros que "escanean" el QR en la demo. */
-export const SCAN_NAMES: readonly (readonly [name: string, tel: string])[] = [
-  ["María Belén Ortiz", "+593 98 412 7730"],
-  ["Diego Paredes", "+593 99 815 2204"],
-  ["Carolina Vega", "+593 96 230 4418"],
-  ["Andrés Salazar", "+593 98 776 0153"],
+export interface KioskService {
+  id: ServiceId;
+  label: string;
+  item: string;
+  amount: number;
+  /** Destino para cotizaciones (crea viaje en estado lead). */
+  dest?: DestKey;
+  done: string;
+  /** Palabras que activan el servicio por voz. */
+  re: RegExp;
+}
+
+export const SERVICES: KioskService[] = [
+  { id: "sala", label: "Comprar pase Sala VIP", item: "Pase Sala VIP", amount: 45, done: "Tu pase está activo: muestra este código en la Sala VIP del piso 2.", re: /sala|vip|lounge|esperar/i },
+  { id: "ventana", label: "Cambiar a ventana", item: "Asiento ventana 7A", amount: 28, done: "Listo, ahora vas en la ventana 7A. Tu pase de abordar se actualizó.", re: /ventana|asiento|cambi/i },
+  { id: "crucero", label: "Cotizar Crucero Caribe", item: "Cotización Crucero Caribe", amount: 0, dest: "crucero", done: "Un asesor te escribe por WhatsApp con 3 opciones de cabina antes de que aterrices.", re: /crucero|caribe|cotiz|barco/i },
 ];

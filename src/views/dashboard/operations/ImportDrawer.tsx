@@ -154,7 +154,7 @@ export function ImportDrawer({ open, onClose, onCreated }: Props) {
                 disabled={busy}
                 onClick={() => setSel(x.id)}
                 className={"rounded-lg p-3 text-left flex flex-col gap-2 " + (on ? "sb" : "sf hv")}
-                style={{ border: "1px solid " + (on ? "#14140F" : "#D2D2C8"), transition: "border-color .2s, background-color .2s" }}
+                style={{ border: "1px solid " + (on ? "#14140F" : "#E5E7EB"), transition: "border-color .2s, background-color .2s" }}
               >
                 <span className="flex items-center justify-between">
                   <x.icon size={16} />
@@ -190,7 +190,7 @@ export function ImportDrawer({ open, onClose, onCreated }: Props) {
                 <div key={l} className="grid items-center gap-3 px-3 py-2 text-sm" style={{ gridTemplateColumns: "92px minmax(0,1fr)" }}>
                   <dt className="mut text-xs">{l}</dt>
                   {phase === "parsing" ? (
-                    <dd className="shimloop rounded" style={{ height: 12, width: 44 + ((i * 37) % 40) + "%", background: "#F2F2EC" }} />
+                    <dd className="shimloop rounded" style={{ height: 12, width: 44 + ((i * 37) % 40) + "%", background: "#F7F7F8" }} />
                   ) : (
                     <dd className="font-medium shim tn">{v}</dd>
                   )}

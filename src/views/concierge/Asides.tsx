@@ -52,7 +52,7 @@ export function ClientAside({ s, c, myTrips }: { s: AgencyState; c: Client; myTr
         <ol className="flex flex-col gap-2.5 text-sm">
           {HOW_TO.map((x, i) => (
             <li key={i} className="flex gap-2.5">
-              <span className="flex items-center justify-center rounded-full tn text-xs font-semibold shrink-0" style={{ width: 20, height: 20, border: "1px solid #D2D2C8" }}>
+              <span className="flex items-center justify-center rounded-full tn text-xs font-semibold shrink-0" style={{ width: 20, height: 20, border: "1px solid #E5E7EB" }}>
                 {i + 1}
               </span>
               <span>{x}</span>

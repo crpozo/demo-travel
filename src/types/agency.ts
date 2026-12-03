@@ -209,6 +209,19 @@ export interface AgencyStats {
   juegos: number;
 }
 
+/** Venta o cotización cerrada en el tótem del aeropuerto. */
+export interface KioskSale {
+  id: string;
+  ts: string;
+  clientId: string;
+  name: string;
+  item: string;
+  /** 0 = cotización (sin cobro). */
+  amount: number;
+  via: "voz" | "pantalla";
+  code: string;
+}
+
 export interface AgencyState {
   treasury: { opening: number };
   clients: Client[];
@@ -218,6 +231,7 @@ export interface AgencyState {
   sellers: Seller[];
   floor: FloorAgent[];
   stats: AgencyStats;
+  kioskSales: KioskSale[];
   ui: UiState;
 }
 
@@ -239,6 +253,8 @@ export type AgencyAction =
   | { type: "TX_SUGGEST"; id: string; pnr: string | null; conf: number; why: string }
   | { type: "TX_INVOICE"; id: string }
   | { type: "LEAD_CAPTURE"; client: Client; trip: Trip }
+  | { type: "KIOSK_FACE"; clientId: string; name: string }
+  | { type: "KIOSK_SALE"; sale: KioskSale; trip?: Trip }
   | { type: "TRIP_IMPORT"; client: Client; trip: Trip; source: string; code: string; fields: number; tx?: BankTransaction }
   | { type: "ALERT_RESOLVE"; id: string; penalty?: number; client?: string }
   | { type: "CALL_SAVED"; pnr: string; confirmed?: number };

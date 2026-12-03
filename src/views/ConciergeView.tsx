@@ -327,7 +327,7 @@ export function ConciergeView() {
               id="slash-list"
               aria-label="Comandos"
               className="slash absolute rounded-lg overflow-hidden"
-              style={{ left: 24, bottom: "100%", marginBottom: -4, width: "min(440px, calc(100% - 48px))", backgroundColor: "#FFFFFF", opacity: 1, border: "1px solid #D2D2C8", boxShadow: "0 10px 28px -14px rgba(20,20,15,.28)", zIndex: 50 }}
+              style={{ left: 24, bottom: "100%", marginBottom: -4, width: "min(440px, calc(100% - 48px))", backgroundColor: "#FFFFFF", opacity: 1, border: "1px solid #E5E7EB", boxShadow: "0 10px 28px -14px rgba(20,20,15,.28)", zIndex: 50 }}
             >
               <li className="px-3 pt-2 pb-1 text-xs mut" role="presentation">
                 Atajos del asesor

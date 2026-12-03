@@ -145,10 +145,13 @@ export default function App() {
                 <ViewSlot node={hosts[view]} />
               </motion.div>
             </AnimatePresence>
-            <footer className="bt px-8 py-4 text-xs mut flex flex-wrap justify-between gap-2">
-              <span>{"Marketing VIP · Quito, Ecuador"}</span>
-              <span>{"Demostración con datos de ejemplo: nombres, precios y cifras son ilustrativos."}</span>
-            </footer>
+            {/* El Kiosco ocupa exactamente el alto visible: sin pie para que no haya scroll. */}
+            {view !== "kiosco" && (
+              <footer className="bt px-6 py-4 text-xs mut flex flex-wrap justify-between gap-2">
+                <span>{"Marketing VIP · Quito, Ecuador"}</span>
+                <span>{"Demostración con datos de ejemplo: nombres, precios y cifras son ilustrativos."}</span>
+              </footer>
+            )}
           </main>
           <aside aria-label="Panel lateral" className={"sf overflow-hidden shrink-0 " + (panel ? "bl" : "")} style={{ width: panel ? 340 : 0, transition: "width .28s cubic-bezier(.22,1,.36,1)" }}>
             <ActivityPanel />

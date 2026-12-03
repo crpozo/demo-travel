@@ -39,7 +39,7 @@ export function SlideOverDrawer({ open, onClose, label, children, width = 500 }:
         bottom: 0,
         width: `min(${width}px, 100vw)`,
         background: "#FFFFFF",
-        borderLeft: "1px solid #D2D2C8",
+        borderLeft: "1px solid #E5E7EB",
         boxShadow: open ? "-16px 0 40px -24px rgba(20,20,15,.35)" : "none",
         transform: open ? "translateX(0)" : "translateX(100%)",
         transition: "transform .28s cubic-bezier(.22,1,.36,1), box-shadow .28s cubic-bezier(.22,1,.36,1)",

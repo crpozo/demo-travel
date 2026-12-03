@@ -173,7 +173,7 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
                       } as CSSVars
                     }
                   >
-                    <span className="flex items-center justify-center rounded-full text-xs font-bold tn" style={{ width: 22, height: 22, border: "1px solid #D2D2C8", background: on ? "#14140F" : "#FFFFFF", color: on ? "#FAFAF5" : "#14140F" }}>
+                    <span className="flex items-center justify-center rounded-full text-xs font-bold tn" style={{ width: 22, height: 22, border: "1px solid #E5E7EB", background: on ? "#14140F" : "#FFFFFF", color: on ? "#FFFFFF" : "#14140F" }}>
                       {num[t.pnr]}
                     </span>
                     <div className="min-w-0">
@@ -184,7 +184,7 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
                       <div className="text-sm truncate">{c?.name}</div>
                     </div>
                     <div className="flex flex-col items-end gap-1">
-                      <span className="rounded-full px-2 py-0.5 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap" style={{ border: "1px solid #D2D2C8", background: "#FFFFFF" }}>
+                      <span className="rounded-full px-2 py-0.5 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap" style={{ border: "1px solid #E5E7EB", background: "#FFFFFF" }}>
                         <Dot k={ST[t.status][1]} size={6} />
                         {ST[t.status][0]}
                       </span>
@@ -210,7 +210,7 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
                 ariaLabel="Encuadre"
               />
             </div>
-            <div className="absolute flex flex-wrap gap-3 px-3 py-2 rounded-md" style={{ left: 12, bottom: 12, maxWidth: "calc(100% - 76px)", rowGap: 4, background: "rgba(255,255,255,.92)", border: "1px solid #D2D2C8" }}>
+            <div className="absolute flex flex-wrap gap-3 px-3 py-2 rounded-md" style={{ left: 12, bottom: 12, maxWidth: "calc(100% - 76px)", rowGap: 4, background: "rgba(255,255,255,.92)", border: "1px solid #E5E7EB" }}>
               {ORDER.map((k) => (
                 <Status key={k} k={ST[k][1]}>
                   {ST[k][0]}

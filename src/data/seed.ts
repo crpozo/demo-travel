@@ -75,7 +75,7 @@ const AUDIT_ROWS: [ts: string, agent: AgentId, type: AuditKind, hitl: ApprovalSt
 ];
 const AUDIT0: AuditEntry[] = AUDIT_ROWS.map((a) => ({ id: "a" + uid(), ts: a[0], agent: a[1], type: a[2], hitl: a[3], summary: a[4], clientId: a[5] || null }));
 
-export const INITIAL: AgencyState = { treasury: { opening: 18500 }, clients: CLIENTS0, trips: TRIPS0, bankTransactions: TX0, auditLog: AUDIT0, sellers: SELLERS0, floor: FLOOR0, stats: { personas: 148, juegos: 3 }, ui: { focus: "sofia", exp: null } };
+export const INITIAL: AgencyState = { treasury: { opening: 18500 }, clients: CLIENTS0, trips: TRIPS0, bankTransactions: TX0, auditLog: AUDIT0, sellers: SELLERS0, floor: FLOOR0, stats: { personas: 148, juegos: 3 }, kioskSales: [{ id: "ks0", ts: "09:42", clientId: "santiago", name: "Santiago R.", item: "Pase Sala VIP", amount: 45, via: "pantalla", code: "VIP-7Q2K" }], ui: { focus: "sofia", exp: null } };
 
 /* ---------- actividad de agentes ---------- */
 export const AGENT_NAME: Record<AgentId, string> = { "erp-core": "ERP", "web-buscador": "Buscador web", "kiosco-uio": "Kiosco UIO", callcenter: "Call Center", bancos: "Bancos", rewards: "Comisiones", concierge: "Concierge" };

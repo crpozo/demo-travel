@@ -145,7 +145,7 @@ export function ExploreView() {
   });
   return (
     <div>
-      <div className="px-6 md:px-8 pt-4 pb-5 sf bb">
+      <div className="w-full max-w-none px-6 pt-4 pb-5 sf bb">
         <div className="flex flex-wrap items-start justify-end gap-4">
           <label className="text-xs mut flex items-center gap-2">
             Viajas como
@@ -158,7 +158,7 @@ export function ExploreView() {
             </select>
           </label>
         </div>
-        <div className="mt-5 bd rounded-lg overflow-hidden" style={{ maxWidth: 980 }}>
+        <div className="mt-5 w-full max-w-none bd rounded-lg overflow-hidden">
           <div className="flex bb sb">
             {MODES.map(([k, l]) => (
               <button key={k} role="tab" aria-selected={mode === k} onClick={() => setMode(k)} className={"relative px-4 py-2.5 text-sm " + (mode === k ? "sf font-semibold ink" : "mut hv")}>
@@ -300,13 +300,13 @@ export function ExploreView() {
           </div>
         </div>
       </div>
-      <div className="p-6 md:p-8 flex flex-col gap-6">
+      <div className="w-full max-w-none px-6 py-6 flex flex-col gap-6">
         <div data-tour="explorar" className="xsplit sf bd rounded-lg overflow-hidden">
           <div className="xmap">
             <Suspense fallback={null}>
               <TravelMap3D points={mapPoints} activeId={sel} onPick={pickOnMap} fitKey={"all:" + fitN} ariaLabel="Mapa de destinos desde Quito" />
             </Suspense>
-            <button className="absolute text-xs px-2 py-1 rounded hv" style={{ left: 10, top: 10, background: "rgba(255,255,255,.92)", border: "1px solid #D2D2C8" }} onClick={() => setFitN((n) => n + 1)}>
+            <button className="absolute text-xs px-2 py-1 rounded hv" style={{ left: 10, top: 10, background: "rgba(255,255,255,.92)", border: "1px solid #E5E7EB" }} onClick={() => setFitN((n) => n + 1)}>
               Ver todos los destinos
             </button>
           </div>
@@ -321,7 +321,7 @@ export function ExploreView() {
               <h2 className="ed text-2xl mt-1">{DEST[sel].n}</h2>
               <p className="text-sm mut mt-1">{E.blurb}</p>
             </div>
-            <dl className="grid grid-cols-3 bd rounded-md text-sm" style={{ gap: 1, background: "#D2D2C8" }}>
+            <dl className="grid grid-cols-3 bd rounded-md text-sm" style={{ gap: 1, background: "#E5E7EB" }}>
               {[
                 ["Mejor época", E.season],
                 ["Clima promedio", E.clima],
@@ -412,7 +412,7 @@ export function ExploreView() {
               <div className="flex gap-2">
                 <button
                   className="b2"
-                  style={{ background: "transparent", color: "#FAFAF5", borderColor: "rgba(250,250,245,.35)" }}
+                  style={{ background: "transparent", color: "#FFFFFF", borderColor: "rgba(255,255,255,.35)" }}
                   onClick={() => {
                     setCmp([]);
                     setShowCmp(false);

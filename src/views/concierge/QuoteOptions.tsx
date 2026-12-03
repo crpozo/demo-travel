@@ -12,7 +12,7 @@ const PARITIES = ["parity", "undercut", "higher"] as const;
 
 function Radio({ on }: { on: boolean }) {
   return (
-    <span className="flex items-center justify-center rounded-full" style={{ width: 14, height: 14, border: "1px solid " + (on ? "#14140F" : "#D2D2C8") }}>
+    <span className="flex items-center justify-center rounded-full" style={{ width: 14, height: 14, border: "1px solid " + (on ? "#14140F" : "#E5E7EB") }}>
       {on && <span className="rounded-full" style={{ width: 6, height: 6, background: "#14140F" }} />}
     </span>
   );

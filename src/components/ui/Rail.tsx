@@ -33,7 +33,7 @@ export function Rail() {
           on = v.id === view;
         return (
           <Fragment key={v.id}>
-            {v.id === "dashboard" && <span aria-hidden="true" style={{ width: 28, borderTop: "1px solid #D2D2C8", margin: "6px 0" }} />}
+            {v.id === "dashboard" && <span aria-hidden="true" style={{ width: 28, borderTop: "1px solid #E5E7EB", margin: "6px 0" }} />}
             <button
               onClick={() => {
                 setQuiet(v.id);

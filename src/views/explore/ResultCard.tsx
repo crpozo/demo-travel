@@ -5,6 +5,8 @@ import { durTxt, fmt } from "@/lib/format";
 import { ChevronDown, Cube, Hourglass, MessageSquare, TrendingDown } from "@/components/ui/icons";
 import { ITEM, SPRING_SOFT } from "@/components/ui/motion";
 import { Status } from "@/components/ui/primitives";
+import { Photo } from "@/components/ui/Photo";
+import { catalogPhoto, hasCurated, usePexelsPhoto } from "@/services/pexels";
 import { EXPLORE, type ExplorePkg } from "./catalog";
 
 /** Señal proactiva de la tarjeta (solo en algunas opciones): bajada de precio o poca disponibilidad. */
@@ -62,14 +64,18 @@ export function ResultCard({ o, on, compareDisabled, onToggle, onArmar, on3D }: 
   const [open, setOpen] = useState(false);
   const [ask, setAsk] = useState<AskId | null>(null);
   const cruise = o.k === "crucero";
+  const photo = usePexelsPhoto(DEST[o.k].n + " " + o.hotel.n, catalogPhoto(o.k, o.hotel.n), hasCurated(o.k));
   return (
-    <motion.article variants={ITEM} style={{ boxShadow: on ? "inset 0 0 0 1px #14140F" : "none" }} className="sf bd rounded-lg p-4 flex flex-col gap-3">
-      {sig && (
-        <div className="inline-flex items-center gap-1.5 self-start rounded-full px-2 py-0.5 text-xs font-medium sb" style={{ border: "1px solid #D2D2C8", color: sig.kind === "drop" ? "#0B7A55" : "#8A5A00" }}>
-          {sig.kind === "drop" ? <TrendingDown size={12} /> : <Hourglass size={12} />}
-          {sig.text}
-        </div>
-      )}
+    <motion.article variants={ITEM} style={{ boxShadow: on ? "0 0 0 1px #14140F" : "none" }} className="group sf bd rounded-lg overflow-hidden flex flex-col">
+      <Photo photo={photo}>
+        {sig && (
+          <div className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium" style={{ background: "#FFFFFF", boxShadow: "0 1px 2px rgba(20,20,15,.12)", color: sig.kind === "drop" ? "#0B7A55" : "#8A5A00" }}>
+            {sig.kind === "drop" ? <TrendingDown size={12} /> : <Hourglass size={12} />}
+            {sig.text}
+          </div>
+        )}
+      </Photo>
+      <div className="p-4 flex flex-col gap-3 flex-1">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="text-xs mut">
@@ -174,6 +180,7 @@ export function ResultCard({ o, on, compareDisabled, onToggle, onArmar, on3D }: 
             Explorar en 3D
           </button>
         )}
+      </div>
       </div>
     </motion.article>
   );

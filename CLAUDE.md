@@ -15,11 +15,14 @@ npm run build      # typecheck + vite build → dist/
 
 ## 1. Estética editorial-operativa (anti-"look AI")
 
+- **Fondo blanco puro**: el lienzo base (`--color-canvas`, `.cv`, `body`) es **`#FFFFFF`** en toda la app (rail, topbar, lienzo principal y vistas). Nada de fondos crema.
 - **Paleta fija** (tokens en `src/styles/index.css`):
-  - `#FAFAF5` lienzo piedra cálido · `#FFFFFF` superficies · `#F2F2EC` sutil / hover
+  - `#FFFFFF` lienzo y superficies · `#F7F7F8` solo para inputs, pills sutiles y hover (`.sb`, `.hv`)
   - `#14140F` tinta primaria y CTAs · `#6E6E64` texto secundario
-  - Bordes: `1px solid #D2D2C8`
+  - Bordes y separadores de tarjetas: `1px solid #E5E7EB`
   - Semántica: `#10B981` ok · `#F59E0B` advertencia · `#EF4444` alerta · `#3B82F6` activo
+- **Full width**: las vistas principales ocupan todo el ancho (`w-full max-w-none px-6`), incluidos el buscador de `#explorar` y las grillas de resultados. No limitar contenedores con `max-width` fijos que dejen espacio vacío a la derecha.
+- **Fotografía real**: las tarjetas de opciones llevan foto de cabecera `aspect-[16/10] object-cover` (componente `Photo`: skeleton de carga, zoom `scale-105 duration-300` al hover y respaldo si falla; nunca imágenes rotas). Badges como `Bajó $X esta semana` flotan arriba a la izquierda sobre la foto.
 - **Tipografía**: `Plus Jakarta Sans` para títulos (`letter-spacing: -0.025em`) y UI; `JetBrains Mono` con `font-variant-numeric: tabular-nums` para PNRs, precios, porcentajes y horarios (clase `.nm`; `.tn` para cifras tabulares en sans).
 - **PROHIBIDO**: gradientes púrpura/azul/dorado, glassmorphism decorativo, emojis en títulos, animaciones `bounce` exageradas, puntos pulsantes estáticos y tarjetas KPI repetitivas (usar `MetricStrip`: cifras separadas por líneas de 1px).
 - **Un solo título por vista**: lo muestra el `Topbar` (p. ej. "Kiosco UIO"). Las vistas NO llevan cabeceras hero, subtítulos explicativos ni migas "Hoy → Con agentes": lo importante es la demo. Los controles de la vista van en una barra compacta.
@@ -35,7 +38,7 @@ npm run build      # typecheck + vite build → dist/
 1. `Explorar y Cotizar` — portada por defecto: buscador dual, mapa de booking y "Comparar con IA".
 2. `Explorar en 3D` — Crucero Caribe, Galápagos en Yate, Resort & Suite.
 3. `Concierge IA` — abre en Vista Cliente por defecto, con Pase de Abordar y tarjeta "Tu día de viaje".
-4. `Kiosco UIO` — pantalla vertical 9:16 estilo Flighty con Split-Flap y QR a WhatsApp.
+4. `Kiosco UIO` — Tótem holográfico de aeropuerto (cabina iluminada estilo Proto / HoloBox), 9:16 con Split-Flap: reconocimiento facial simulado (o cámara real opcional), asistente por voz (Web Speech API opcional) con 3 acciones rápidas de compra y QR a WhatsApp. A la derecha, panel de control (estado del vuelo, métricas 2x2 y "Leads y ventas del kiosco"). **Debe caber 100% en el viewport sin scroll** (`h-[calc(100vh-48px)] overflow-hidden`; el tótem `h-full max-h-[680px] aspect-[9/16]`), verificado en 1280x720 y 1440x900.
 5. `Dashboard` — UN SOLO ítem con 5 tabs internos: `Operaciones`, `Call Center`, `Pagos y SRI`, `Comisiones`, `Conexión de sistemas`.
 
 El panel lateral "Actividad de agentes" arranca **CERRADO** por defecto en las vistas de cliente (1–4).
@@ -46,6 +49,7 @@ El panel lateral "Actividad de agentes" arranca **CERRADO** por defecto en las v
 - Navegación por estado + hash: `#explorar`, `#3d`, `#concierge`, `#kiosco`, `#dashboard` (tabs: `#dashboard/pagos`, etc.). Sin router de servidor.
 - `vite.config.ts` usa `base: './'`. Los assets se referencian con rutas relativas.
 - MapLibre usa estilos vectoriales públicos **sin token** (CARTO Positron / OpenFreeMap).
+- Fotos: `src/services/pexels.ts` trae un catálogo curado de URLs directas de `images.pexels.com` (`?auto=compress&cs=tinysrgb&w=800`) que funciona sin clave. `VITE_PEXELS_API_KEY` es opcional (búsquedas dinámicas con caché en memoria y `localStorage`); el despliegue no la usa porque quedaría expuesta en el bundle. Las fotos nuevas se revisan una a una antes de añadirlas al catálogo.
 - Three.js / R3F se carga con `React.lazy` + `Suspense` y usa **geometría procedural** (sin archivos `.glb` pesados).
 - Despliegue: `.github/workflows/deploy.yml` construye en cada push a `main` y publica `dist/` en la rama `gh-pages` (Pages: "Deploy from a branch" → `gh-pages` / root).
 
@@ -60,16 +64,18 @@ src/
   types/agency.ts            Tipos de dominio, acciones y navegación
   data/seed.ts               Datos semilla (clientes, viajes, bancos, SRI, asesores) y catálogos
   data/worldMap.ts           Siluetas y proyección del mapa SVG (previo a MapLibre)
+  services/pexels.ts         Catálogo de fotos Pexels por destino/categoría + búsqueda opcional con clave
   lib/                       format (dinero, horas), agency (lógica pura), lineItems, ai (opcional)
   store/useAgencyStore.ts    Zustand: datos + navegación + panel/paleta/avisos (`useAgency()` para vistas)
   store/reducer.ts           Reductor puro; cada acción registra "Actividad de agentes"
   store/navigation.ts        Rutas por hash
   components/ui/             Rail, Topbar, CommandPalette (Ctrl+K), SlideOverDrawer, ToastStack,
-                             SegmentedControl, SplitFlapText, AnimatedNumber, ActivityPanel, primitives, icons
+                             SegmentedControl, SplitFlapText, Photo, AnimatedNumber, ActivityPanel, primitives, icons
   components/map/            TravelMap3D (MapLibre GL + Turf; se carga con React.lazy)
   scenes3d/                  TravelCanvas3D (cámara, ambiente Día/Atardecer/Noche, océano), CruiseScene3D,
                              GalapagosScene3D, ResortScene3D, kit (materiales, hotspots), poses (cámaras, sin Three)
   views/                     ExploreView, Explore3DView, ConciergeView, KioskView
+  views/kiosk/               data (vuelo de la pasajera, servicios del tótem), Holo (asistente, ecualizador, malla facial), QR
   views/dashboard/           DashboardView + OperationsTab, CallCenterTab, PaymentsTab, CommissionsTab, SystemsTab
 legacy-App.jsx               Prototipo original (referencia; no se compila ni se despliega)
 ```

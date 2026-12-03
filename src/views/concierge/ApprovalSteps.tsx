@@ -77,7 +77,7 @@ export function ApprovalSteps({ hitl, pnr, net, mg, mgp, tot, onMode, onPrepare,
             <li key={l} className={"px-3 py-2.5 flex items-center gap-2 text-xs " + (i ? "bl " : "") + (curS ? "sf" : "sb")}>
               <span
                 className="flex items-center justify-center rounded-full tn font-semibold shrink-0"
-                style={{ width: 20, height: 20, background: done ? "#14140F" : "#FFFFFF", color: done ? "#FAFAF5" : "#14140F", border: "1px solid " + (done || curS ? "#14140F" : "#D2D2C8") }}
+                style={{ width: 20, height: 20, background: done ? "#14140F" : "#FFFFFF", color: done ? "#FFFFFF" : "#14140F", border: "1px solid " + (done || curS ? "#14140F" : "#E5E7EB") }}
               >
                 {done ? <Check size={11} strokeWidth={3} /> : i + 1}
               </span>
@@ -99,7 +99,7 @@ export function ApprovalSteps({ hitl, pnr, net, mg, mgp, tot, onMode, onPrepare,
           </div>
         )}
         {st >= 1 && (
-          <div className="grid grid-cols-2 md:grid-cols-4 bd rounded-md" style={{ gap: 1, background: "#D2D2C8" }}>
+          <div className="grid grid-cols-2 md:grid-cols-4 bd rounded-md" style={{ gap: 1, background: "#E5E7EB" }}>
             {checks.map((m) => (
               <div key={m.l} className="sf px-3 py-2">
                 <div className="text-xs mut">{m.l}</div>

@@ -97,6 +97,21 @@ export function reducer(s: AgencyState, a: AgencyAction): AgencyState {
       n = audit(n, "kiosco-uio", "write", "accepted", `Lead ${a.client.name} captado: ${a.client.prize} · interés ${DEST[a.trip.destKey].n}`, a.client.id);
       return audit(n, "erp-core", "write", "accepted", `Cliente y viaje ${a.trip.pnr} creados en estado lead; asignado a ${sellerName(s, a.trip.seller)}`, a.client.id);
     }
+    case "KIOSK_FACE":
+      return audit({ ...s, stats: { ...s.stats, personas: s.stats.personas + 1 } }, "kiosco-uio", "read", "accepted", `Tótem UIO reconoció a ${a.name} y mostró su vuelo`, a.clientId);
+    case "KIOSK_SALE": {
+      const x = a.sale;
+      let n: AgencyState = { ...s, kioskSales: [x, ...s.kioskSales], trips: a.trip ? [...s.trips, a.trip] : s.trips };
+      if (!x.amount) {
+        n = audit(n, "kiosco-uio", "write", "accepted", `${x.name} pidió por ${x.via === "voz" ? "voz" : "pantalla"} cotizar ${x.item} en el tótem UIO`, x.clientId);
+        return a.trip ? audit(n, "erp-core", "write", "accepted", `Viaje ${a.trip.pnr} creado en estado lead; asignado a ${sellerName(s, a.trip.seller)}`, x.clientId) : n;
+      }
+      const fee = +(x.amount * 0.042).toFixed(2),
+        pnr = s.trips.find((t) => t.clientId === x.clientId)?.pnr ?? null;
+      n = { ...n, bankTransactions: [{ id: "t" + uid(), date: "Hoy", bank: "Datafast", ref: x.code, payer: x.name.toUpperCase(), amount: +(x.amount - fee).toFixed(2), gross: x.amount, fee, status: "auto", conf: 99, pnr, flag: "fee", why: `Venta en tótem UIO: ${x.item}`, sriStatus: "pendiente" }, ...n.bankTransactions] };
+      n = audit(n, "kiosco-uio", "write", "confirmed", `${x.name} compró ${x.item} por ${fmt(x.amount)} en el tótem UIO (${x.via === "voz" ? "por voz" : "en pantalla"})`, x.clientId);
+      return audit(n, "bancos", "write", "accepted", `Cobro ${x.code} por Enlace de pago seguro conciliado; comisión Datafast ${fmt2(fee)}`, x.clientId);
+    }
     case "TRIP_IMPORT": {
       if (tripOf(s, a.trip.pnr)) return s;
       let n: AgencyState = { ...s, clients: clientOf(s, a.client.id) ? s.clients : [...s.clients, a.client], trips: [...s.trips, a.trip], bankTransactions: a.tx ? [a.tx, ...s.bankTransactions] : s.bankTransactions };

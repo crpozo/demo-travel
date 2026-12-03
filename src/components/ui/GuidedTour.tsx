@@ -119,7 +119,7 @@ export function GuidedTour() {
                       aria-label={`Paso ${i + 1}: ${s.title}`}
                       aria-current={i === step ? "step" : undefined}
                       className="flex items-center justify-center rounded-full text-xs font-bold tn"
-                      style={{ width: 24, height: 24, border: "1px solid " + (i <= step ? "#14140F" : "#D2D2C8"), background: i === step ? "#14140F" : "#FFFFFF", color: i === step ? "#FAFAF5" : i < step ? "#14140F" : "#6E6E64", transition: "background-color .2s, color .2s, border-color .2s" }}
+                      style={{ width: 24, height: 24, border: "1px solid " + (i <= step ? "#14140F" : "#E5E7EB"), background: i === step ? "#14140F" : "#FFFFFF", color: i === step ? "#FFFFFF" : i < step ? "#14140F" : "#6E6E64", transition: "background-color .2s, color .2s, border-color .2s" }}
                     >
                       {i < step ? <Check size={12} /> : i + 1}
                     </button>
