@@ -1,20 +1,26 @@
 /* Explorar y Cotizar: buscador dual (por destino o en lenguaje natural), mapa de reserva,
    resultados comparables y paso a Concierge IA o a Explorar en 3D. */
-import { useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import type { DestKey } from "@/types/agency";
 import { DEST } from "@/data/seed";
 import { askClaude } from "@/lib/ai";
 import { MESES, durTxt, fmt } from "@/lib/format";
 import { useAgency, useAgencyStore } from "@/store/useAgencyStore";
 import { AN } from "@/components/ui/AnimatedNumber";
+import type { MapPoint } from "@/components/map/TravelMap3D";
 import { Cube, MessageSquare, Search, X } from "@/components/ui/icons";
 import { Status, Stepper } from "@/components/ui/primitives";
 import { SegPill } from "@/components/ui/SegmentedControl";
 import { EXKEYS, EXPLORE, PROFILES, QUICK, STYLES, explorePkg, parseExplore, type ExploreFilters, type ExplorePkg } from "./explore/catalog";
 import { ComparePanel } from "./explore/ComparePanel";
-import { ExploreMap } from "./explore/ExploreMap";
 import { ResultCard } from "./explore/ResultCard";
 import { go3D, useArmar } from "./explore/useArmar";
+
+const TravelMap3D = lazy(() => import("@/components/map/TravelMap3D"));
+
+/** Lado de la etiqueta de cada destino para que no se pisen en el Caribe. */
+const LABEL_SIDE: Record<string, MapPoint["side"]> = { cancun: "left", crucero: "top", puntacana: "right", galapagos: "left", madrid: "top", dubai: "left" };
+const shortName = (n: string) => n.replace(" y Riviera Maya", "").replace(" y Abu Dabi", "").replace(" y España", "");
 
 type SearchMode = "dest" | "nl";
 const MODES: [SearchMode, string][] = [
@@ -42,6 +48,7 @@ export function ExploreView() {
   const [showCmp, setShowCmp] = useState(false);
   const [aiTxt, setAiTxt] = useState<string | null>(null);
   const [cmpN, setCmpN] = useState(0);
+  const [fitN, setFitN] = useState(0);
   const set = (p: Partial<ExploreFilters>) => {
     setF((f) => ({ ...f, ...p }));
     setShowCmp(false);
@@ -71,6 +78,16 @@ export function ExploreView() {
   opts = opts.sort((a, b) => hintHit(a) - hintHit(b) || Number(a.over) - Number(b.over) || a.pp - b.pp);
   const cur = explorePkg(sel, F),
     E = EXPLORE[sel];
+  const mapPoints: MapPoint[] = EXKEYS.map((k) => {
+    const pp = explorePkg(k, F).pp;
+    return { id: k, lngLat: [DEST[k].lng, DEST[k].lat], label: shortName(DEST[k].n), sub: "desde " + fmt(pp), side: LABEL_SIDE[k] || "right", ariaLabel: `${DEST[k].n}, desde ${fmt(pp)} por persona` };
+  });
+  /** Clic en el mapa: destino, filtros, tarjeta y listado cambian a la vez. */
+  const pickOnMap = (k: DestKey) => {
+    setSel(k);
+    setCmp([]);
+    set({ dest: k, tag: null, hint: null });
+  };
   const toggle = (id: string) => setCmp((c) => (c.includes(id) ? c.filter((x) => x !== id) : c.length >= 3 ? c : [...c, id]));
   const chosen = opts.filter((o) => cmp.includes(o.id));
   const pax = F.ad + F.ni;
@@ -288,11 +305,13 @@ export function ExploreView() {
       </div>
       <div className="p-6 md:p-8 flex flex-col gap-6">
         <div className="xsplit sf bd rounded-lg overflow-hidden">
-          <div className="relative flex items-center" style={{ background: "#F8F8F4" }}>
-            <ExploreMap sel={sel} onPick={(k) => setSel(k)} F={F} />
-            <div className="absolute text-xs mut px-2 py-1 rounded" style={{ left: 10, top: 10, background: "rgba(255,255,255,.9)", border: "1px solid #D2D2C8" }}>
-              Toca un destino
-            </div>
+          <div className="xmap">
+            <Suspense fallback={null}>
+              <TravelMap3D points={mapPoints} activeId={sel} onPick={pickOnMap} fitKey={"all:" + fitN} ariaLabel="Mapa de destinos desde Quito" />
+            </Suspense>
+            <button className="absolute text-xs px-2 py-1 rounded hv" style={{ left: 10, top: 10, background: "rgba(255,255,255,.92)", border: "1px solid #D2D2C8" }} onClick={() => setFitN((n) => n + 1)}>
+              Ver todos los destinos
+            </button>
           </div>
           <div key={sel} className="vin flex flex-col p-5 gap-4 xside">
             <div>

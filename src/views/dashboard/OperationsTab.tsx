@@ -1,14 +1,34 @@
 /* Operaciones: lista de viajes y mapa de rutas sobre el mismo estado. */
-import { useCallback, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useRef, useState } from "react";
+import type { MapBounds, MapPoint } from "@/components/map/TravelMap3D";
 import type { CSSVars } from "@/components/ui/primitives";
 import { Dot, MetricStrip, Status } from "@/components/ui/primitives";
 import { SegPill } from "@/components/ui/SegmentedControl";
-import { ORDER, ST } from "@/data/seed";
+import { DEST, ORDER, SEM, ST } from "@/data/seed";
 import { clientOf, route, sum, tMargin, tTotal } from "@/lib/agency";
 import { fmt, pct0, pct1 } from "@/lib/format";
 import { useAgency } from "@/store/useAgencyStore";
 import { TripDrawer } from "./operations/TripDrawer";
-import { TripMap, type HoverSource, type MapScope } from "./operations/TripMap";
+
+/** Lado del código de aeropuerto para que no se pisen en el Caribe. */
+const CODE_SIDE: Record<string, MapPoint["side"]> = { cancun: "left", crucero: "top", puntacana: "right", galapagos: "left", orlando: "top" };
+
+const TravelMap3D = lazy(() => import("@/components/map/TravelMap3D"));
+
+type MapScope = "ajustar" | "americas" | "mundo";
+type HoverSource = "map" | "list";
+/** Encuadres fijos [suroeste, noreste] en [lng, lat]; "ajustar" encuadra los viajes visibles. */
+const REGION: Record<MapScope, MapBounds | null> = {
+  ajustar: null,
+  americas: [
+    [-100, -8],
+    [-58, 32],
+  ],
+  mundo: [
+    [-125, -42],
+    [150, 60],
+  ],
+};
 
 type Filter = "all" | "quoted" | "deposited" | "ticketed";
 const FILTERS: [Filter, string][] = [
@@ -27,6 +47,7 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
   const { state: s } = useAgency();
   const [flt, setFlt] = useState<Filter>("all");
   const [scope, setScope] = useState<MapScope>("ajustar");
+  const [fitN, setFitN] = useState(0);
   const [hover, setHoverS] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const rowRefs = useRef<Record<string, HTMLLIElement | null>>({});
@@ -44,6 +65,25 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
     sell = sum(active, tTotal),
     marg = sum(active, tMargin),
     tx = s.bankTransactions;
+  const seen: Record<string, number> = {};
+  const points: MapPoint[] = trips.map((t) => {
+    const d = DEST[t.destKey],
+      j = seen[t.destKey] || 0,
+      lead = t.status === "lead";
+    seen[t.destKey] = j + 1;
+    return {
+      id: t.pnr,
+      lngLat: [d.lng, d.lat],
+      badge: String(num[t.pnr]),
+      label: j === 0 ? d.c : "",
+      side: CODE_SIDE[t.destKey] || "top",
+      color: lead ? "#6E6E64" : SEM[ST[t.status][1]],
+      dashed: lead,
+      offset: [-j * 19, j * 15],
+      ariaLabel: `${t.pnr} ${route(t)}`,
+    };
+  });
+  const fitKey = scope + ":" + fitN + ":" + trips.map((t) => t.destKey).sort().join();
   const pick = (pnr: string) => {
     setOpen(pnr);
     setHoverS(pnr);
@@ -62,12 +102,12 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
       <div className="p-6 md:p-8">
         <div className="split sf bd rounded-lg overflow-hidden">
           <div className="flex flex-col min-h-0 split-l">
-            <div className="px-4 py-3 bb flex items-center justify-between gap-2">
-              <span className="text-sm font-semibold">
+            <div className="px-4 py-3 bb flex flex-wrap items-center justify-between gap-x-3 gap-y-2 shrink-0">
+              <span className="text-sm font-semibold whitespace-nowrap">
                 {"Viajes "}
                 <span className="tn mut font-normal">{trips.length}</span>
               </span>
-              <div className="seg" role="group" aria-label="Filtrar por estado">
+              <div className="seg shrink-0" role="group" aria-label="Filtrar por estado">
                 <SegPill />
                 {FILTERS.map(([k, l]) => (
                   <button key={k} aria-pressed={flt === k} onClick={() => setFlt(k)}>
@@ -76,7 +116,7 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
                 ))}
               </div>
             </div>
-            <ul className="stg flex-1 overflow-y-auto scr dv" onMouseLeave={() => setHoverS(null)}>
+            <ul className="stg flex-1 min-h-0 overflow-y-auto scr dv" onMouseLeave={() => setHoverS(null)}>
               {trips.length === 0 && <li className="px-4 py-6 text-sm mut">Sin viajes en este estado.</li>}
               {trips.map((t, ix) => {
                 const c = clientOf(s, t.clientId),
@@ -128,18 +168,24 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
             </ul>
           </div>
           <div className="relative split-r bl" style={{ minHeight: 360 }}>
-            <TripMap trips={trips} num={num} hover={hover || open} setHover={setHover} onPick={pick} scope={scope} />
+            <Suspense fallback={null}>
+              <TravelMap3D points={points} activeId={open} hoverId={hover} onHover={(id) => setHover(id, "map")} onPick={pick} fit={REGION[scope]} fitKey={fitKey} ariaLabel="Mapa de rutas desde Quito" />
+            </Suspense>
             <div className="absolute flex gap-2" style={{ top: 12, right: 12 }}>
               <div className="seg" role="group" aria-label="Encuadre">
                 <SegPill />
                 {SCOPES.map(([k, l]) => (
-                  <button key={k} aria-pressed={scope === k} onClick={() => setScope(k)}>
+                  <button key={k} aria-pressed={scope === k} onClick={() => {
+                      setScope(k);
+                      setFitN((n) => n + 1);
+                    }}
+                  >
                     {l}
                   </button>
                 ))}
               </div>
             </div>
-            <div className="absolute flex flex-wrap gap-3 px-3 py-2 rounded-md" style={{ left: 12, bottom: 12, background: "rgba(255,255,255,.92)", border: "1px solid #D2D2C8" }}>
+            <div className="absolute flex flex-wrap gap-3 px-3 py-2 rounded-md" style={{ left: 12, bottom: 12, maxWidth: "calc(100% - 76px)", rowGap: 4, background: "rgba(255,255,255,.92)", border: "1px solid #D2D2C8" }}>
               {ORDER.map((k) => (
                 <Status key={k} k={ST[k][1]}>
                   {ST[k][0]}

@@ -141,9 +141,9 @@ export function ActivityPanel() {
           </div>
         </div>
       )}
-      <div className="px-5 py-3 bb flex items-center justify-between">
-        <span className="text-sm font-semibold">Actividad de agentes</span>
-        <span className="text-xs mut">
+      <div className="px-5 py-3 bb flex items-center justify-between gap-3 shrink-0">
+        <span className="text-sm font-semibold whitespace-nowrap">Actividad de agentes</span>
+        <span className="text-xs mut whitespace-nowrap shrink-0">
           <span className="tn">{s.auditLog.length}</span>
           {" acciones"}
         </span>
