@@ -9,6 +9,7 @@ import { along, bearing, bezierSpline, greatCircle, length, lineSliceAlong, line
 import type { Feature, FeatureCollection, LineString } from "geojson";
 import { reducedMotion } from "@/lib/format";
 import { MapLoading, MapOff } from "./MapFallback";
+import { BRAND } from "@/lib/brand";
 
 /** GeoJSON: siempre [lng, lat]. */
 export type LngLat = [lng: number, lat: number];
@@ -23,7 +24,7 @@ const STYLE_FALLBACK = "https://tiles.openfreemap.org/styles/positron";
 const PITCH = 38;
 const BEARING = -8;
 const INK = "#14140F";
-const SEA = "#3B82F6";
+const SEA = BRAND;
 
 export interface MapPoint {
   id: string;
@@ -101,7 +102,7 @@ function routes(points: MapPoint[], activeId: string | null, hoverId: string | n
       .map(
         (p): Feature<LineString> => ({
           type: "Feature",
-          properties: { id: p.id, color: p.color || INK, dashed: !!p.dashed, on: p.id === hot, dim: !!hot && p.id !== hot },
+          properties: { id: p.id, color: p.id === hot ? BRAND : p.color || INK, dashed: !!p.dashed, on: p.id === hot, dim: !!hot && p.id !== hot },
           geometry: { type: "LineString", coordinates: arc(p.lngLat) },
         }),
       ),
@@ -491,7 +492,7 @@ export default function TravelMap3D({ points, activeId, hoverId = null, onPick, 
         m.addLayer({ id: "tm-routes-dash", type: "line", source: "tm-routes", filter: ["get", "dashed"], layout: { "line-join": "round" }, paint: { "line-color": color, "line-width": width, "line-opacity": opacity, "line-dasharray": [1.4, 1.6] } });
         m.addSource("tm-tour", { type: "geojson", data: EMPTY });
         const ghost = (a: number, b: number) => ["case", ["get", "ghost"], a, b] as unknown as number;
-        m.addLayer({ id: "tm-tour-air", type: "line", source: "tm-tour", filter: ["==", ["get", "kind"], "aire"], layout: { "line-join": "round" }, paint: { "line-color": INK, "line-width": ghost(1.4, 3), "line-opacity": ghost(0.3, 1), "line-dasharray": [1.4, 1.6] } });
+        m.addLayer({ id: "tm-tour-air", type: "line", source: "tm-tour", filter: ["==", ["get", "kind"], "aire"], layout: { "line-join": "round" }, paint: { "line-color": SEA, "line-width": ghost(1.4, 3), "line-opacity": ghost(0.3, 1), "line-dasharray": [1.4, 1.6] } });
         m.addLayer({ id: "tm-tour-sea", type: "line", source: "tm-tour", filter: ["==", ["get", "kind"], "mar"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": SEA, "line-width": ghost(1.6, 3.4), "line-opacity": ghost(0.34, 1) } });
         ready.current = true;
         // Créditos plegados (siguen disponibles en el botón "i") para no tapar la leyenda.

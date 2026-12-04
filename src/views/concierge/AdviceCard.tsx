@@ -15,7 +15,7 @@ interface Props {
   onApply: () => void;
 }
 
-function Side({ s, other, on }: { s: AdviceSide; other: AdviceSide | null; on: boolean }) {
+function Side({ s, other, on, rec }: { s: AdviceSide; other: AdviceSide | null; on: boolean; rec?: boolean }) {
   const rows: [string, string, boolean][] = [
     ["Categoría", `${s.stars} estrellas`, !!other && other.stars !== s.stars],
     ["Vuelo", s.flight, !!other && other.flight !== s.flight],
@@ -23,7 +23,7 @@ function Side({ s, other, on }: { s: AdviceSide; other: AdviceSide | null; on: b
     ["Abono para reservar", fmt(s.total * 0.3), !!other && other.total !== s.total],
   ];
   return (
-    <div className="sf rounded-md p-3.5 flex flex-col gap-2 min-w-0" style={{ border: "1px solid " + (on ? "#14140F" : "#E5E7EB") }}>
+    <div className={"advside rounded-md p-3.5 flex flex-col gap-2 min-w-0 " + (rec ? "rec" + (on ? " on" : "") : "sf")} style={rec ? { borderWidth: 1, borderStyle: "solid" } : { border: "1px solid " + (on ? "#14140F" : "#E5E7EB") }}>
       <div className="flex items-center justify-between gap-2">
         <span className="lbl">{s.tag}</span>
         {on && (
@@ -57,12 +57,12 @@ export function AdviceCard({ advice: a, live, applied, simulated, onApply }: Pro
     <div className="advcard sf bd rounded-lg overflow-hidden fi self-stretch shrink-0" role="group" aria-label="Cambio propuesto">
       <div className={"advgrid p-3 sb" + (two ? " two" : "")}>
         <Side s={a.current} other={a.alt} on={curOn} />
-        {a.alt && <Side s={a.alt} other={a.current} on={applied} />}
+        {a.alt && <Side s={a.alt} other={a.current} on={applied} rec />}
       </div>
       <div className="bt px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="text-xs mut">Efecto sobre el total</div>
-          <div className="text-sm font-semibold tn" style={{ color: a.alt && a.diff < 0 && !a.short ? "#10B981" : "#14140F" }}>
+          <div className="text-sm font-semibold tn" style={{ color: a.alt && a.diff < 0 && !a.short ? "#047857" : "#14140F" }}>
             {a.effect}
           </div>
         </div>

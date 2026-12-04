@@ -12,8 +12,8 @@ const PARITIES = ["parity", "undercut", "higher"] as const;
 
 function Radio({ on }: { on: boolean }) {
   return (
-    <span className="flex items-center justify-center rounded-full" style={{ width: 14, height: 14, border: "1px solid " + (on ? "#14140F" : "#E5E7EB") }}>
-      {on && <span className="rounded-full" style={{ width: 6, height: 6, background: "#14140F" }} />}
+    <span className="flex items-center justify-center rounded-full" style={{ width: 14, height: 14, border: "1px solid " + (on ? "var(--color-pick)" : "#E5E7EB") }}>
+      {on && <span className="rounded-full" style={{ width: 6, height: 6, background: "var(--color-pick)" }} />}
     </span>
   );
 }
@@ -64,7 +64,7 @@ export function QuoteOptions({ r, id, cur, sel, extras, hitl, pnr, adv, client: 
       aria-checked={sl[k] === i}
       disabled={!live}
       onClick={() => onSelect(k, i)}
-      className={"w-full grid gap-2 items-center px-3 py-2.5 text-left bt " + (sl[k] === i ? "sb" : "hv")}
+      className={"w-full grid gap-2 items-center px-3 py-2.5 text-left bt " + (sl[k] === i ? "sb pks" : "hv")}
       style={{ gridTemplateColumns: adv ? "18px minmax(0,1.6fr) minmax(0,.8fr) minmax(0,.8fr) minmax(0,1fr)" : "18px minmax(0,1fr) auto" }}
     >
       <Radio on={sl[k] === i} />

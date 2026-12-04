@@ -146,15 +146,15 @@ function DeckShell({ id, selected, open, onPick, children }: ShellProps) {
         <Matte color={open ? C.teak : C.stone} />
       </mesh>
       <mesh geometry={geo.wall} castShadow receiveShadow>
-        <Matte color={C.white} />
-        {selected && <Edges threshold={35} color={C.pick} lineWidth={1.6} />}
+        <Matte color={selected ? C.pickTint : C.white} />
+        {selected && <Edges threshold={35} color={C.pick} lineWidth={2.2} />}
       </mesh>
       <mesh geometry={geo.glass} position={[0, open ? 0.05 : 0.2, 0]}>
         {open ? <meshPhysicalMaterial color="#D5E4E7" roughness={0.05} metalness={0.1} clearcoat={1} transparent opacity={0.4} /> : <GlowMaterial />}
       </mesh>
       {!open && (
         <mesh geometry={geo.lip} position={[0, WALL_H, 0]} castShadow receiveShadow>
-          <Matte color={C.white} />
+          <Matte color={selected ? C.pickTint : C.white} />
         </mesh>
       )}
       {open && (

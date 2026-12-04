@@ -5,6 +5,7 @@ import { Html } from "@react-three/drei";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import type { Vec3 } from "./poses";
+import { PICK, PICK_TINT } from "@/lib/brand";
 
 /** Estado del ambiente que el escenario interpola en cada frame. */
 export interface Atmos {
@@ -23,7 +24,8 @@ export const C = {
   warm: "#FFC47A",
   pool: "#5FBFC0",
   poolGlow: "#7FE3E0",
-  pick: "#3B82F6",
+  pick: PICK,
+  pickTint: PICK_TINT,
   sage: "#9AA994",
   sand: "#E6DCC4",
 } as const;

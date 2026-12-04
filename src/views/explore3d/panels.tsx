@@ -4,6 +4,7 @@ import { fmt } from "@/lib/format";
 import { explorePkg, type ExploreFilters } from "@/views/explore/catalog";
 import { DEST } from "@/data/seed";
 import { CABINS, CABIN_DECK, DECKS, GAL_STOPS, ZONES, cabinsOnDeck, type Addons, type CabinKey, type Deck, type DeckId, type Zone, type ZoneId } from "./data";
+import { PICK } from "@/lib/brand";
 
 interface CruisePanelProps {
   deck: DeckId;
@@ -28,7 +29,7 @@ export function CruisePanel({ deck, cabin, addons, filters, pickDeck, pickCabin 
         <ul className="dv">
           {DECKS.map((dk) => (
             <li key={dk.id}>
-              <button onClick={() => pickDeck(dk)} className={"w-full px-4 py-2.5 text-left flex items-center justify-between gap-3 " + (deck === dk.id ? "sb" : "hv")}>
+              <button onClick={() => pickDeck(dk)} className={"w-full px-4 py-2.5 text-left flex items-center justify-between gap-3 " + (deck === dk.id ? "sb pks" : "hv")}>
                 <span>
                   <span className="text-sm font-medium">{dk.n}</span>
                   <span className="block text-xs mut">{dk.sub}</span>
@@ -39,7 +40,7 @@ export function CruisePanel({ deck, cabin, addons, filters, pickDeck, pickCabin 
           ))}
         </ul>
       </div>
-      <div className="sf rounded-lg overflow-hidden" data-tour="cabina" data-lit={lit ? "1" : "0"} style={{ border: "1px solid " + (lit ? "#14140F" : "#E5E7EB"), transition: "border-color .25s" }}>
+      <div className="sf rounded-lg overflow-hidden" data-tour="cabina" data-lit={lit ? "1" : "0"} style={{ border: "1px solid " + (lit ? PICK : "#E5E7EB"), transition: "border-color .25s" }}>
         <div className="px-4 py-2.5 bb flex items-center justify-between gap-3">
           <span className="text-sm font-semibold">Categoría de cabina</span>
           <span className="text-xs mut">{lit ? `${here.length} disponibles en la cubierta ${CABIN_DECK}` : `En la cubierta ${CABIN_DECK}`}</span>
@@ -49,10 +50,10 @@ export function CruisePanel({ deck, cabin, addons, filters, pickDeck, pickCabin 
             const p = explorePkg("crucero", filters, h);
             return (
               <li key={k}>
-                <button onClick={() => pickCabin(k)} className={"w-full px-4 py-2.5 text-left flex items-center justify-between gap-3 " + (cabin === k ? "sb" : "hv")} aria-pressed={cabin === k}>
+                <button onClick={() => pickCabin(k)} className={"w-full px-4 py-2.5 text-left flex items-center justify-between gap-3 " + (cabin === k ? "sb pks" : "hv")} aria-pressed={cabin === k}>
                   <span className="min-w-0">
                     <span className="text-sm font-medium flex items-center gap-2">
-                      {lit && here.includes(k) && <span aria-hidden="true" className="rounded-full" style={{ width: 7, height: 7, background: "#3B82F6" }} />}
+                      {lit && here.includes(k) && <span aria-hidden="true" className="rounded-full" style={{ width: 7, height: 7, background: PICK }} />}
                       {l}
                     </span>
                     <span className="block text-xs mut truncate">{DEST.crucero.hot[h][3]}</span>
@@ -93,7 +94,7 @@ export function GalapagosPanel({ day, playing, onToggle, jump }: GalapagosPanelP
         <ol className="flex-1 grid grid-cols-5 gap-1" aria-label={"Días del recorrido"}>
           {GAL_STOPS.map((st, i) => (
             <li key={i}>
-              <button onClick={() => jump(i)} aria-current={day === i ? "step" : undefined} className={"w-full rounded-md px-2 py-1.5 text-left " + (day === i ? "inkbg" : i < day ? "sb" : "hv bd")} style={{ transition: "background-color .3s cubic-bezier(.22,1,.36,1)" }}>
+              <button onClick={() => jump(i)} aria-current={day === i ? "step" : undefined} className={"w-full rounded-md px-2 py-1.5 text-left " + (day === i ? "inkbg pk" : i < day ? "sb" : "hv bd")} style={{ transition: "background-color .3s cubic-bezier(.22,1,.36,1)" }}>
                 <span className="block text-xs" style={{ opacity: 0.75 }}>
                   {"Día "}
                   <span className="tn">{i + 1}</span>

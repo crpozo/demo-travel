@@ -80,7 +80,7 @@ export function RequestDetail({ s, r, lit = false }: { s: AgencyState; r: Bookin
         <Status k="warn">Por revisar</Status>
       </div>
       <div data-shared="folio" className="flex items-end justify-between gap-3 mt-2">
-        <div>
+        <div className={lit ? "reqlit px-2 py-1 -ml-2" : ""}>
           <div className="text-xs mut">Folio</div>
           <div className="nm text-lg font-semibold">{r.folio}</div>
         </div>

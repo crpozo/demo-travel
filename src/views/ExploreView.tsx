@@ -425,7 +425,7 @@ export function ExploreView() {
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {E.scene && (
-                      <button className="b2 justify-center" style={{ flex: "1 1 170px" }} onClick={open3D}>
+                      <button className="b2 bk justify-center" style={{ flex: "1 1 170px" }} onClick={open3D}>
                         <Cube size={14} />
                         Explorar en 3D
                       </button>

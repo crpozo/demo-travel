@@ -18,13 +18,15 @@ npm run build      # typecheck + vite build → dist/
 - **Fondo blanco puro**: el lienzo base (`--color-canvas`, `.cv`, `body`) es **`#FFFFFF`** en toda la app (rail, topbar, lienzo principal y vistas). Nada de fondos crema.
 - **Paleta fija** (tokens en `src/styles/index.css`):
   - `#FFFFFF` lienzo y superficies · `#F7F7F8` solo para inputs, pills sutiles y hover (`.sb`, `.hv`)
-  - `#14140F` tinta primaria y CTAs · `#6E6E64` texto secundario
+  - `#14140F` tinta primaria · `#6E6E64` texto secundario
+  - **Marca (identidad de viajes)**, tokens `--color-brand*`, `--color-pick*`, `--color-sky`, `--color-sand` y su espejo en `src/lib/brand.ts` para mapa y 3D: azul océano `#075985` para acciones principales (`.b1`), ruta activa, foco y folio/total resaltados; turquesa oscuro `#0F766E` para selecciones del Portal Viajero (segmentos, cubierta y cabina elegidas, etiquetas 3D); celeste `#EAF6FC` para superficies destacadas (alternativa recomendada, `.b2.bk`); arena `#F5EBDD` solo como apoyo cálido en la franja de destinos de la portada. El Panel Agencia conserva la tinta en sus selecciones.
+  - Los colores de marca nunca indican estado; los de estado (abajo) nunca decoran.
   - Bordes y separadores de tarjetas: `1px solid #E5E7EB`
   - Semántica: `#10B981` ok · `#F59E0B` advertencia · `#EF4444` alerta · `#3B82F6` activo
 - **Full width**: las vistas principales ocupan todo el ancho (`w-full max-w-none px-6`), incluidos el buscador de `#explorar` y las grillas de resultados. No limitar contenedores con `max-width` fijos que dejen espacio vacío a la derecha.
 - **Fotografía real**: las tarjetas de opciones llevan foto de cabecera `aspect-[16/10] object-cover` (componente `Photo`: skeleton de carga, zoom `scale-105 duration-300` al hover y respaldo si falla; nunca imágenes rotas). Badges como `Bajó $X esta semana` flotan arriba a la izquierda sobre la foto.
 - **Tipografía**: `Plus Jakarta Sans` para títulos (`letter-spacing: -0.025em`) y UI; `JetBrains Mono` con `font-variant-numeric: tabular-nums` para PNRs, precios, porcentajes y horarios (clase `.nm`; `.tn` para cifras tabulares en sans).
-- **PROHIBIDO**: gradientes púrpura/azul/dorado, glassmorphism decorativo, emojis en títulos, animaciones `bounce` exageradas, puntos pulsantes estáticos y tarjetas KPI repetitivas (usar `MetricStrip`: cifras separadas por líneas de 1px).
+- **PROHIBIDO**: colores sueltos fuera de los tokens, gradientes púrpura/azul/dorado, glassmorphism decorativo, emojis en títulos, animaciones `bounce` exageradas, puntos pulsantes estáticos y tarjetas KPI repetitivas (usar `MetricStrip`: cifras separadas por líneas de 1px).
 - **Un solo título por vista**: lo muestra el `Topbar` (p. ej. "Kiosco UIO"). Las vistas NO llevan cabeceras hero, subtítulos explicativos ni migas "Hoy → Con agentes": lo importante es la demo. Los controles de la vista van en una barra compacta.
 - **Única excepción, la portada de `#cliente/explorar`**: abre con una fotografía de gran formato (Pexels a `w=1600`, velo neutro `#14140F`, sin degradados de color) y la tarjeta «Describe tu viaje» con el ejemplo editable y el botón «Explorar opciones»; debajo, los destinos como tarjetas que se montan sobre la foto. Sin texto ornamental ni animaciones de entrada que retrasen el primer clic. Tras buscar, la vista pasa a resultados: barra compacta (texto + destino), bloque de mes/viajeros/estilo/presupuesto, mapa con la opción en consideración a su lado (con «Explorar en 3D») y las tarjetas.
 
