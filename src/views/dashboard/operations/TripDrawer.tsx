@@ -11,6 +11,7 @@ import { clientOf, paidOf, route, tMargin, tNet, tTotal, tripOf } from "@/lib/ag
 import { dShort, fmt, money } from "@/lib/format";
 import { useAgency } from "@/store/useAgencyStore";
 import { RequestDetail } from "./Requests";
+import { TripJourney } from "./TripJourney";
 
 interface Props {
   /** Viaje abierto; `null` cierra el panel. */
@@ -94,6 +95,7 @@ export function TripDrawer({ pnr, onClose, litFolio = null }: Props) {
                 </div>
               ))}
             </div>
+            <TripJourney s={s} t={t} c={c} />
             <div className="px-5 py-4 bb">
               <div className="flex items-center justify-between pr-2">
                 <span className="lbl">Estado de cobro</span>

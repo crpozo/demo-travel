@@ -111,8 +111,14 @@ const PLANE_SVG =
 /** Arco de círculo máximo (por defecto desde Quito) como una sola línea [lng, lat]. */
 function arc(to: LngLat, from: LngLat = QUITO): LngLat[] {
   const g = greatCircle(from, to, { npoints: 72 }).geometry;
-  const coords = g.type === "LineString" ? g.coordinates : g.coordinates.flat();
-  return coords.map((c) => [c[0], c[1]] as LngLat);
+  if (g.type === "LineString") return g.coordinates.map((c) => [c[0], c[1]] as LngLat);
+  // El círculo máximo cruzaría el Pacífico por el borde del mapa: se dibuja hacia el este, con una curva suave al norte.
+  const out: LngLat[] = [];
+  for (let i = 0; i <= 72; i++) {
+    const t = i / 72;
+    out.push([from[0] + (to[0] - from[0]) * t, Math.min(72, from[1] + (to[1] - from[1]) * t + Math.sin(Math.PI * t) * 24)]);
+  }
+  return out;
 }
 
 function routes(points: MapPoint[], activeId: string | null, hoverId: string | null, skip: string | null = null): FeatureCollection<LineString> {
@@ -124,7 +130,7 @@ function routes(points: MapPoint[], activeId: string | null, hoverId: string | n
       .map(
         (p): Feature<LineString> => ({
           type: "Feature",
-          properties: { id: p.id, color: p.id === hot ? BRAND : p.color || INK, dashed: !!p.dashed, on: p.id === hot, dim: !!hot && p.id !== hot, w: 1.5 + Math.min(3.2, Math.log2(Math.max(1, p.weight || 1)) * 0.55) },
+          properties: { id: p.id, color: p.id === hot ? BRAND : p.color || INK, dashed: !!p.dashed, on: p.id === hot, dim: !!hot && p.id !== hot, w: 1.2 + Math.min(1.8, Math.log2(Math.max(1, p.weight || 1)) * 0.22) },
           geometry: { type: "LineString", coordinates: arc(p.lngLat) },
         }),
       ),
@@ -173,6 +179,8 @@ export default function TravelMap3D({ points, activeId, hoverId = null, onPick, 
   const ready = useRef(false);
   const markers = useRef(new Map<string, { m: Marker; el: HTMLButtonElement }>());
   const plane = useRef<{ m: Marker; raf: number } | null>(null);
+  // El mapa de expedición va plano y con el mundo repetido para que nunca asome el borde vacío.
+  const tilt = expedition ? [0, 0] : [PITCH, BEARING];
   // Últimos valores para los manejadores creados una sola vez.
   const live = useRef({ points, activeId, hoverId, onPick, onHover, fit, flyOnActive, tour, tourStep, tourPlaying, tourKey, onTourArrive, onTourInterrupt, onTourStop });
   live.current = { points, activeId, hoverId, onPick, onHover, fit, flyOnActive, tour, tourStep, tourPlaying, tourKey, onTourArrive, onTourInterrupt, onTourStop };
@@ -190,16 +198,16 @@ export default function TravelMap3D({ points, activeId, hoverId = null, onPick, 
     if (!m) return;
     const { fit: f, points: pts } = live.current;
     const b: LngLatBoundsLike = f ? [f[0], f[1]] : boundsOf([QUITO, ...pts.map((p) => p.lngLat)]);
-    m.fitBounds(b, { padding: padding(), pitch: PITCH, bearing: BEARING, duration: animate && !reducedMotion() ? 900 : 0, maxZoom: 5, essential: true });
+    m.fitBounds(b, { padding: padding(), pitch: tilt[0], bearing: tilt[1], duration: animate && !reducedMotion() ? 900 : 0, maxZoom: 5, essential: true });
   };
 
   const flyToRoute = (id: string) => {
     const m = map.current;
     const p = live.current.points.find((x) => x.id === id);
     if (!m || !p) return;
-    const cam = m.cameraForBounds(boundsOf(arc(p.lngLat)), { padding: padding() + 24, pitch: PITCH, bearing: BEARING, maxZoom: 4.6 });
+    const cam = m.cameraForBounds(boundsOf(arc(p.lngLat)), { padding: padding() + 24, pitch: tilt[0], bearing: tilt[1], maxZoom: 4.6 });
     if (!cam || !cam.center) return;
-    m.flyTo({ center: cam.center, zoom: cam.zoom, pitch: PITCH, bearing: BEARING, duration: reducedMotion() ? 0 : 1100, essential: true });
+    m.flyTo({ center: cam.center, zoom: cam.zoom, pitch: tilt[0], bearing: tilt[1], duration: reducedMotion() ? 0 : 1100, essential: true });
   };
 
   const stopPlane = () => {
@@ -380,9 +388,9 @@ export default function TravelMap3D({ points, activeId, hoverId = null, onPick, 
   const flyTour = (coords: LngLat[], maxZoom: number) => {
     const m = map.current;
     if (!m || !coords.length) return;
-    const cam = m.cameraForBounds(boundsOf(coords), { padding: padding() + 28, pitch: PITCH, bearing: BEARING, maxZoom });
+    const cam = m.cameraForBounds(boundsOf(coords), { padding: padding() + 28, pitch: tilt[0], bearing: tilt[1], maxZoom });
     if (!cam || !cam.center) return;
-    m.flyTo({ center: cam.center, zoom: cam.zoom, pitch: PITCH, bearing: BEARING, duration: reducedMotion() ? 0 : 1200, essential: true });
+    m.flyTo({ center: cam.center, zoom: cam.zoom, pitch: tilt[0], bearing: tilt[1], duration: reducedMotion() ? 0 : 1200, essential: true });
   };
   const lineCoords = (i: number): LngLat[] => T.current.lines[i].geometry.coordinates.map((c) => [c[0], c[1]] as LngLat);
 
@@ -435,7 +443,7 @@ export default function TravelMap3D({ points, activeId, hoverId = null, onPick, 
     if (step === null || !playing || reducedMotion() || target <= t.prog) {
       setProg(target);
       if (step === null) flyTour(t.lines.flatMap((_, i) => lineCoords(i)), 5);
-      else if (!playing || target === 0) m.flyTo({ center: def.stops[target].lngLat, zoom: target === 0 ? 4.4 : 5.4, pitch: PITCH, bearing: BEARING, duration: reducedMotion() ? 0 : 1300, essential: true });
+      else if (!playing || target === 0) m.flyTo({ center: def.stops[target].lngLat, zoom: target === 0 ? 4.4 : 5.4, pitch: tilt[0], bearing: tilt[1], duration: reducedMotion() ? 0 : 1300, essential: true });
       else flyTour(lineCoords(target - 1), 5.6);
       if (playing && step !== null) live.current.onTourArrive?.(target);
       return;
@@ -478,13 +486,13 @@ export default function TravelMap3D({ points, activeId, hoverId = null, onPick, 
         style,
         center: QUITO,
         zoom: 1.6,
-        pitch: PITCH,
-        bearing: BEARING,
+        pitch: tilt[0],
+        bearing: tilt[1],
         maxPitch: 60,
         minZoom: 0.6,
         attributionControl: { compact: true },
         cooperativeGestures: true,
-        renderWorldCopies: false,
+        renderWorldCopies: expedition,
         locale: {
           "NavigationControl.ZoomIn": "Acercar",
           "NavigationControl.ZoomOut": "Alejar",
