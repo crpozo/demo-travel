@@ -75,9 +75,9 @@ const TX0: BankTransaction[] = [
     { id: "t9", date: "30 nov", bank: "Banco del Pacífico", ref: "DEP 10338821", payer: "DEPÓSITO CAJERO", amount: 540, status: "none", conf: 0, pnr: null, why: "Sin nombre ni referencia", sriStatus: "pendiente" },
 ];
 const SELLERS0: Seller[] = [
-    { id: "marco", n: "Marco T.", ventas: 98400, com: 2952, meta: 110000 }, { id: "gabriela", n: "Gabriela R.", ventas: 91200, com: 2736, meta: 100000 }, { id: "andres", n: "Andrés V.", ventas: 84700, com: 2541, meta: 100000 },
-    { id: "daniela", n: "Daniela P.", ventas: 79900, com: 2397, meta: 100000 }, { id: "paola", n: "Paola M.", ventas: 71300, com: 2139, meta: 90000 }, { id: "luis", n: "Luis C.", ventas: 66800, com: 2004, meta: 90000 },
-    { id: "veronica", n: "Verónica S.", ventas: 58200, com: 1746, meta: 80000 }, { id: "esteban", n: "Esteban N.", ventas: 49500, com: 1485, meta: 80000 }, { id: "camila", n: "Camila F.", ventas: 42100, com: 1263, meta: 70000 },
+    { id: "marco", n: "Marco T.", ventas: 393600, com: 11808, meta: 440000 }, { id: "gabriela", n: "Gabriela R.", ventas: 364800, com: 10944, meta: 400000 }, { id: "andres", n: "Andrés V.", ventas: 338800, com: 10164, meta: 400000 },
+    { id: "daniela", n: "Daniela P.", ventas: 319600, com: 9588, meta: 400000 }, { id: "paola", n: "Paola M.", ventas: 285200, com: 8556, meta: 360000 }, { id: "luis", n: "Luis C.", ventas: 267200, com: 8016, meta: 360000 },
+    { id: "veronica", n: "Verónica S.", ventas: 232800, com: 6984, meta: 320000 }, { id: "esteban", n: "Esteban N.", ventas: 198000, com: 5940, meta: 320000 }, { id: "camila", n: "Camila F.", ventas: 168400, com: 5052, meta: 280000 },
 ];
 const FLOOR0: FloorAgent[] = [
     { id: "gabriela", st: "call", secs: 0, topic: "Crucero · Roberto Jácome (MV-0426)" }, { id: "marco", st: "call", secs: 312, topic: "Altavista en Cancún: cambio de habitación (MV-0415)" },

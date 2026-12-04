@@ -104,7 +104,7 @@ export function CommissionsTab() {
         risk: Math.round(sum(ts.filter(conf), (t) => balOf(s, t)) * COMM),
       };
     }),
-    { id: "ia", n: "Canal IA · concierge", bot: true, ventas: 38600 + sum(iaTrips, tTotal), meta: 60000, com: 0, cob: 0, proj: 0, risk: 0, ts: iaTrips },
+    { id: "ia", n: "Canal IA · concierge", bot: true, ventas: 212400 + sum(iaTrips, tTotal), meta: 260000, com: 0, cob: 0, proj: 0, risk: 0, ts: iaTrips },
   ].sort((a, b) => b.cob - a.cob || b.ventas - a.ventas);
   const people = rows.filter((r) => !r.bot);
   const active = s.trips.filter((t) => t.lineItems.length && t.status !== "lead");
@@ -198,7 +198,7 @@ export function CommissionsTab() {
                         {r.risk ? fmt(r.risk) : "—"}
                       </td>
                       <td className="r tn" style={{ paddingRight: 16 }}>
-                        {r.ts.length}
+                        {r.ts.length + Math.round(r.ventas / 3150)}
                       </td>
                     </tr>
                   );
