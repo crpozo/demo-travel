@@ -16,9 +16,11 @@ interface Props {
   /** Viaje abierto; `null` cierra el panel. */
   pnr: string | null;
   onClose: () => void;
+  /** Solicitud abierta desde «Ver en Panel Agencia»: se resaltan su cabina y su total. */
+  litFolio?: string | null;
 }
 
-export function TripDrawer({ pnr, onClose }: Props) {
+export function TripDrawer({ pnr, onClose, litFolio = null }: Props) {
   const { state: s, go, setFocus, dispatch } = useAgency();
   /* Conserva el último viaje mostrado mientras el panel se desliza al cerrar. */
   const [shown, setShown] = useState<string | null>(null);
@@ -82,7 +84,7 @@ export function TripDrawer({ pnr, onClose }: Props) {
             {s.requests
               .filter((r) => r.pnr === t.pnr)
               .map((r) => (
-                <RequestDetail key={r.folio} s={s} r={r} />
+                <RequestDetail key={r.folio} s={s} r={r} lit={r.folio === litFolio} />
               ))}
             <div className="ms bb" style={{ "--n": 3 } as CSSVars}>
               {facts.map(([l, v]) => (

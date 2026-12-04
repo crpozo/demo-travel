@@ -60,7 +60,12 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
     setHoverS(pnr);
     if (pnr && from === "map") rowRefs.current[pnr]?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, []);
-  const close = useCallback(() => setOpen(null), []);
+  /** Solicitud abierta desde la confirmación del viajero: su folio queda resaltado en el expediente. */
+  const [lit, setLit] = useState<string | null>(null);
+  const close = useCallback(() => {
+    setOpen(null);
+    setLit(null);
+  }, []);
   const [imp, setImp] = useState(false);
   /** Viaje recién importado: se resalta en la lista y vuela en el mapa unos segundos. */
   const [flash, setFlash] = useState<string | null>(null);
@@ -80,6 +85,21 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
       window.clearTimeout(b);
     };
   }, [flash]);
+  // «Ver en Panel Agencia»: abre directamente el expediente de la solicitud indicada (por folio exacto).
+  const openReq = s.ui.openReq;
+  const [seenReq, setSeenReq] = useState<number | null>(null);
+  if (openReq && openReq.n !== seenReq) {
+    setSeenReq(openReq.n);
+    const r = s.requests.find((x) => x.folio === openReq.folio);
+    if (r) {
+      setFlt("all");
+      setImp(false);
+      setFlash(null);
+      setOpen(r.pnr);
+      setHoverS(r.pnr);
+      setLit(r.folio);
+    }
+  }
   const trips = [...s.trips].filter((t) => flt === "all" || t.status === flt || (flt === "quoted" && t.status === "held")).sort((a, b) => ORDER.indexOf(b.status) - ORDER.indexOf(a.status) || a.pnr.localeCompare(b.pnr));
   const num: Record<string, number> = {};
   trips.forEach((t, i) => {
@@ -229,7 +249,7 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
         </div>
         <KioskLeads />
       </div>
-      <TripDrawer pnr={shown ? open : null} onClose={close} />
+      <TripDrawer pnr={shown ? open : null} onClose={close} litFolio={lit} />
       <ImportDrawer open={shown && imp} onClose={closeImp} onCreated={created} />
     </div>
   );

@@ -48,6 +48,8 @@ El Concierge cierra con «Solicitar reserva»: usa la propuesta vigente, genera 
 
 «Recorrido guiado» (`components/ui/GuidedTour.tsx`) cuenta la demo en 6 pasos de unos 15 s: búsqueda desde Quito, ruta con escalas, cabina en 3D, ajuste en Concierge, solicitud y expediente en la agencia. Señala controles reales (`data-tour`), avanza solo, se pausa, se cierra con Escape y no duplica solicitudes al reiniciarlo.
 
+Transiciones entre vistas (`components/ui/SharedFlight.tsx`, estado `ui.handoff`): «Explorar en 3D» desde la ficha lleva su foto al marco del visor, que la conserva de fondo hasta que la maqueta dibuja y entonces hace una sola entrada de cámara (crucero: cubierta 9) y muestra los marcadores al terminar; «Ver en Panel Agencia», en la confirmación de la solicitud, lleva el folio y el total al expediente, que se abre directo (`ui.openReq`) con la cabina y el total resaltados. El cambio visual dura unos 580 ms, respeta `prefers-reduced-motion` y nunca bloquea si el mapa o el visor tardan. En las fichas, «Desde» es siempre la opción más económica (`minPkg`); el precio grande es el de la opción en consideración. En el crucero se habla de cabina, no de hotel.
+
 En el Portal Viajero no aparecen el Dashboard, la píldora "7 agentes activos", la Actividad de agentes, Ctrl K, PNRs internos, costos netos, márgenes ni jerga operativa.
 
 **Panel Agencia (admin)**: el rail tiene 6 ítems: `Operaciones` (incluye "Leads y ventas del Kiosco Aeropuerto"), `Call Center`, `Pagos y SRI`, `Comisiones`, `Conexión de sistemas` y `Concierge (Asesor)` (neto, margen y aprobación). Muestra la píldora "7 agentes activos", el panel plegable "Actividad de agentes" y Ctrl K para abrir fichas de clientes. Todo lo que hace el viajero aparece en tiempo real.

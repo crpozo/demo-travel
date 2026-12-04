@@ -7,9 +7,9 @@ import { sellerName, tTotal } from "@/lib/agency";
 import { dShort, fmt } from "@/lib/format";
 import type { AgencyState, BookingRequest, Client, Trip } from "@/types/agency";
 
-const HOW_TO = ["Eliges vuelo y hotel en la propuesta.", "Tocas «Solicitar reserva»: la agencia revisa precio y disponibilidad.", "Te llega un enlace de pago seguro por el 30%; el saldo se paga hasta 30 días antes."];
+const HOW_TO = (cruise: boolean) => [cruise ? "Eliges vuelo y cabina en la propuesta." : "Eliges vuelo y hotel en la propuesta.", "Tocas «Solicitar reserva»: la agencia revisa precio y disponibilidad.", "Te llega un enlace de pago seguro por el 30%; el saldo se paga hasta 30 días antes."];
 
-export function ClientAside({ s, c, myTrips, requests = [] }: { s: AgencyState; c: Client; myTrips: Trip[]; requests?: BookingRequest[] }) {
+export function ClientAside({ s, c, myTrips, requests = [], cruise = false }: { s: AgencyState; c: Client; myTrips: Trip[]; requests?: BookingRequest[]; cruise?: boolean }) {
   return (
     <aside className="sf flex flex-col">
       <div className="px-5 py-4 bb">
@@ -58,7 +58,7 @@ export function ClientAside({ s, c, myTrips, requests = [] }: { s: AgencyState; 
       <div className="px-5 py-4">
         <div className="lbl mb-2">Cómo reservas</div>
         <ol className="flex flex-col gap-2.5 text-sm">
-          {HOW_TO.map((x, i) => (
+          {HOW_TO(cruise).map((x, i) => (
             <li key={i} className="flex gap-2.5">
               <span className="flex items-center justify-center rounded-full tn text-xs font-semibold shrink-0" style={{ width: 20, height: 20, border: "1px solid #E5E7EB" }}>
                 {i + 1}

@@ -1,10 +1,10 @@
 /* Explorar y Cotizar: buscador dual (por destino o en lenguaje natural), mapa de reserva,
    resultados comparables y paso a Concierge IA o a Explorar en 3D. */
-import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import type { DestKey } from "@/types/agency";
 import { DEST } from "@/data/seed";
 import { askClaude } from "@/lib/ai";
-import { MESES, durTxt, fmt, reducedMotion } from "@/lib/format";
+import { MESES, durTxt, fmt, reducedMotion, uid } from "@/lib/format";
 import { useAgency, useAgencyStore } from "@/store/useAgencyStore";
 import { AN } from "@/components/ui/AnimatedNumber";
 import type { MapPoint } from "@/components/map/TravelMap3D";
@@ -15,7 +15,7 @@ import { Status } from "@/components/ui/primitives";
 import { AnimatePresence, motion } from "framer-motion";
 import { SPRING_SOFT, Stagger } from "@/components/ui/motion";
 import { Seg } from "@/components/ui/SegmentedControl";
-import { EXKEYS, EXPLORE, PROFILES, QUICK, STYLES, explorePkg, parseExplore, type ExploreFilters, type ExplorePkg } from "./explore/catalog";
+import { EXKEYS, EXPLORE, PROFILES, QUICK, STYLES, explorePkg, minPkg, parseExplore, type ExploreFilters, type ExplorePkg } from "./explore/catalog";
 import { ComparePanel } from "./explore/ComparePanel";
 import { Hero } from "./explore/Hero";
 import { ResultCard } from "./explore/ResultCard";
@@ -110,8 +110,21 @@ export function ExploreView() {
   opts = opts.sort((a, b) => hintHit(a) - hintHit(b) || Number(a.over) - Number(b.over) || a.pp - b.pp);
   const cur = explorePkg(sel, F),
     E = EXPLORE[sel];
+  /** Opción más económica del destino: es el «desde» real, distinto de la opción que se está viendo. */
+  const low = minPkg(sel, F);
+  /** La ficha del crucero muestra el barco; las demás, la opción en consideración. */
+  const sidePhoto = sel === "crucero" ? catalogPhoto("crucero") : catalogPhoto(sel, cur.hotel.n);
+  const photoBox = useRef<HTMLDivElement>(null);
+  /** «Explorar en 3D» desde la ficha: la foto viaja al marco del visor y la opción llega seleccionada. */
+  const open3D = () => {
+    const r = photoBox.current?.getBoundingClientRect();
+    go3D(dispatch, go, sel, F, {
+      ...(sel === "crucero" ? { cabin: { h: cur.h, n: uid() } } : {}),
+      handoff: r && r.width > 40 ? { id: uid(), kind: "foto", rect: [r.left, r.top, r.width, r.height], src: sidePhoto.src, alt: sidePhoto.alt } : null,
+    });
+  };
   const mapPoints: MapPoint[] = EXKEYS.map((k) => {
-    const pp = explorePkg(k, F).pp;
+    const pp = minPkg(k, F).pp;
     return { id: k, lngLat: [DEST[k].lng, DEST[k].lat], label: shortName(DEST[k].n), sub: "desde " + fmt(pp), side: LABEL_SIDE[k] || "right", ariaLabel: `${DEST[k].n}, desde ${fmt(pp)} por persona` };
   });
   // Recorrido guiado: el paso 1 vuelve a la portada con el ejemplo y el paso 2 abre el crucero y recorre su ruta.
@@ -208,14 +221,21 @@ export function ExploreView() {
     );
   });
   const home = (
-    <motion.div key="inicio" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.14 } }} transition={{ duration: 0.2 }}>
+    <motion.div key="inicio" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.3, ease: "easeOut" } }} transition={{ duration: 0.26, ease: "easeOut" }} style={{ zIndex: 1 }}>
       <Hero text={text} onText={setText} dest={heroDest} F={F} onSubmit={submit} onDest={openDest} />
     </motion.div>
   );
-  if (stage === "inicio") return <AnimatePresence mode="wait" initial={false}>{home}</AnimatePresence>;
+  // La portada se funde sobre los resultados (y al revés): nunca queda el lienzo vacío entre ambas.
+  if (stage === "inicio")
+    return (
+      <div className="relative">
+        <AnimatePresence mode="popLayout" initial={false}>{home}</AnimatePresence>
+      </div>
+    );
   return (
-    <AnimatePresence mode="wait" initial={false}>
-    <motion.div key="resultados" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.14 } }} transition={SPRING_SOFT}>
+    <div className="relative">
+    <AnimatePresence mode="popLayout" initial={false}>
+    <motion.div key="resultados" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.22 } }} transition={{ duration: 0.26, ease: "easeOut" }}>
       <div className="w-full max-w-none px-6 py-3 sf bb flex flex-col gap-2.5">
         <form
           className="flex flex-wrap items-center gap-2"
@@ -346,7 +366,8 @@ export function ExploreView() {
           <div className="xside flex flex-col min-w-0">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div key={sel} className="flex flex-col flex-1" initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}>
-                <Photo photo={catalogPhoto(sel, cur.hotel.n)} className="aspect-[16/7]" zoom={false}>
+                <div ref={photoBox}>
+                <Photo photo={sidePhoto} className="aspect-[16/7]" zoom={false}>
                   <span className="absolute left-3 bottom-3 nm text-xs rounded px-2 py-1" style={{ background: "#FFFFFF", boxShadow: "0 1px 2px rgba(20,20,15,.14)" }}>
                     {"UIO → " + DEST[sel].c}
                     {" · "}
@@ -355,6 +376,7 @@ export function ExploreView() {
                     {durTxt(cur.flight.dur)}
                   </span>
                 </Photo>
+                </div>
                 <div className="flex flex-col gap-3.5 p-5 flex-1">
                   <div>
                     <h2 className="ed text-2xl">{DEST[sel].n}</h2>
@@ -374,7 +396,10 @@ export function ExploreView() {
                   </dl>
                   <div className="flex flex-wrap items-end justify-between gap-3 mt-auto">
                     <div>
-                      <div className="text-xs mut">Desde, por persona</div>
+                      <div className="text-xs mut">
+                        {cur.hotel.n}
+                        {" · por persona"}
+                      </div>
                       <div className="text-3xl font-semibold" style={{ letterSpacing: "-.02em" }}>
                         <AN v={cur.pp} f={fmt} />
                       </div>
@@ -382,9 +407,16 @@ export function ExploreView() {
                         <AN v={cur.tot} f={fmt} />
                         {" en total · "}
                         <span className="tn">{pax}</span>
-                        {pax === 1 ? " viajero · " : " viajeros · "}
-                        {cur.hotel.n}
+                        {pax === 1 ? " viajero" : " viajeros"}
                       </div>
+                      {low.id !== cur.id && (
+                        <div className="text-xs mut mt-0.5">
+                          {"Desde "}
+                          <span className="tn ink font-medium">{fmt(low.pp)}</span>
+                          {" por persona en "}
+                          {low.hotel.n.replace(/^.*·\s*/, "")}
+                        </div>
+                      )}
                     </div>
                     <div className="flex flex-col items-end gap-1">
                       {cur.inSeason ? <Status k="ok">Mejor época</Status> : <Status k="warn">Fuera de temporada alta</Status>}
@@ -393,7 +425,7 @@ export function ExploreView() {
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {E.scene && (
-                      <button className="b2 justify-center" style={{ flex: "1 1 170px" }} onClick={() => go3D(dispatch, go, sel, F)}>
+                      <button className="b2 justify-center" style={{ flex: "1 1 170px" }} onClick={open3D}>
                         <Cube size={14} />
                         Explorar en 3D
                       </button>
@@ -419,7 +451,7 @@ export function ExploreView() {
           <Stagger key={JSON.stringify([F.dest, F.tag, F.style, F.ad, F.ni, F.mes, !!F.hint])} className="grid gap-3 xgrid">
             {opts.map((o) => {
               const on = cmp.includes(o.id);
-              return <ResultCard key={o.id} o={o} on={on} compareDisabled={!on && cmp.length >= 3} onToggle={() => toggle(o.id)} onArmar={() => armar(o, F, pid)} on3D={() => go3D(dispatch, go, o.k, F)} />;
+              return <ResultCard key={o.id} o={o} on={on} compareDisabled={!on && cmp.length >= 3} onToggle={() => toggle(o.id)} onArmar={() => armar(o, F, pid)} on3D={() => go3D(dispatch, go, o.k, F, o.k === "crucero" ? { cabin: { h: o.h, n: uid() } } : {})} />;
             })}
           </Stagger>
           <p className={"text-xs mut mt-3 " + (barOn ? "pb-24" : "")}>
@@ -466,5 +498,6 @@ export function ExploreView() {
       </AnimatePresence>
     </motion.div>
     </AnimatePresence>
+    </div>
   );
 }

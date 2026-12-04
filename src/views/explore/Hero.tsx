@@ -7,7 +7,7 @@ import { fmt } from "@/lib/format";
 import { catalogPhoto, pexelsUrl } from "@/services/pexels";
 import { ArrowRight } from "@/components/ui/icons";
 import { Photo } from "@/components/ui/Photo";
-import { EXKEYS, QUICK, explorePkg, type ExploreFilters } from "./catalog";
+import { EXKEYS, QUICK, minPkg, type ExploreFilters } from "./catalog";
 
 interface Props {
   text: string;
@@ -23,7 +23,7 @@ const shortName = (n: string) => n.replace(" y Riviera Maya", "").replace(" y Ab
 
 export function Hero({ text, onText, dest, F, onSubmit, onDest }: Props) {
   const photo = catalogPhoto(dest);
-  const from = explorePkg(dest, F).pp;
+  const from = minPkg(dest, F).pp;
   return (
     <div className="xhero-wrap">
       <section className="xhero" aria-label="Describe tu viaje">
@@ -103,7 +103,7 @@ export function Hero({ text, onText, dest, F, onSubmit, onDest }: Props) {
               <span className="font-semibold text-sm truncate">{shortName(DEST[k].n)}</span>
               <span className="text-xs mut flex items-center justify-between gap-2">
                 <span className="nm">{"UIO → " + DEST[k].c}</span>
-                <span className="nm ink">{fmt(explorePkg(k, F).pp)}</span>
+                <span className="nm ink">{fmt(minPkg(k, F).pp)}</span>
               </span>
             </span>
           </button>

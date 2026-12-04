@@ -45,11 +45,12 @@ export function QuoteOptions({ r, id, cur, sel, extras, hitl, pnr, adv, client: 
     t = sum(it, (l) => l.sellPrice),
     n = sum(it, (l) => l.netCost),
     over = !!r.max && t > r.max;
+  const cruise = r.key === "crucero";
   const kindSum = (...ks: string[]) => sum(it.filter((l) => ks.includes(l.kind)), (l) => l.sellPrice);
   const known = ["vuelo", "hotel", "crucero", "traslados", "seguro"];
   const rows: [string, number][] = [
     ["Vuelos", kindSum("vuelo")],
-    [/crucero/i.test(r.d.n) ? "Crucero y cabina" : "Hotel", kindSum("hotel", "crucero")],
+    [cruise ? "Crucero y cabina" : "Hotel", kindSum("hotel", "crucero")],
     ["Traslados + Seguro", kindSum("traslados", "seguro")],
     ...(it.some((l) => !known.includes(l.kind)) ? [["Mejoras y tasas", sum(it.filter((l) => !known.includes(l.kind)), (l) => l.sellPrice)] as [string, number]] : []),
   ];
@@ -136,7 +137,7 @@ export function QuoteOptions({ r, id, cur, sel, extras, hitl, pnr, adv, client: 
             <StaggerItem key={"f" + i}>{row("f", i, f.air, `${f.tag} · ${f.hora} · ${f.esc ? f.esc + " escala" + (f.esc > 1 ? "s" : "") : "directo"} · ${durTxt(f.dur)}`, fItem(i))}</StaggerItem>
           ))}
         </Stagger>
-        {!adv && <div className="px-3 pt-3 text-xs mut">Elige tu hotel</div>}
+        {!adv && <div className="px-3 pt-3 text-xs mut">{cruise ? "Elige tu cabina" : "Elige tu hotel"}</div>}
         <Stagger>
           {r.hotels.map((h, i) => (
             <StaggerItem key={"h" + i}>{row("h", i, h.n, `${h.st} estrellas · ${h.perk}`, hItem(i))}</StaggerItem>
@@ -197,7 +198,7 @@ export function QuoteOptions({ r, id, cur, sel, extras, hitl, pnr, adv, client: 
         ) : (
           <>
             <div className="flex-1">
-              <div className="text-xs mut">Incluye vuelos, hotel, traslados y seguro de viaje</div>
+              <div className="text-xs mut">{cruise ? "Incluye vuelos, crucero, traslados y seguro de viaje" : "Incluye vuelos, hotel, traslados y seguro de viaje"}</div>
               {r.max ? <Status k={over ? "warn" : "ok"}>{over ? "Un poco sobre tu presupuesto" : "Dentro de tu presupuesto"}</Status> : null}
             </div>
             <div className="text-right">

@@ -56,14 +56,15 @@ export function RequestsPanel({ onOpen }: { onOpen: (pnr: string) => void }) {
 }
 
 /** Detalle de la solicitud dentro del expediente del viaje. */
-export function RequestDetail({ s, r }: { s: AgencyState; r: BookingRequest }) {
+export function RequestDetail({ s, r, lit = false }: { s: AgencyState; r: BookingRequest; lit?: boolean }) {
   const c = clientOf(s, r.clientId);
+  const stayLabel = r.destKey === "crucero" ? "Cabina" : "Hotel";
   const rows: [string, ReactNode][] = [
     ["Perfil", c ? `${c.name} · ${c.prefs}` : "Viajero invitado"],
     ["Destino", DEST[r.destKey].n],
     ["Mes", `${r.mes} 2027 · ${r.noches} noches`],
     ["Viajeros", paxTxt(r)],
-    [r.destKey === "crucero" ? "Cabina" : "Hotel", r.stay],
+    [stayLabel, r.stay],
     ["Vuelo", r.flight],
     ["Extras", r.extras.length ? r.extras.join("; ") : "Sin extras"],
     ["Presupuesto", r.max ? fmt(r.max) + " en total" : "No indicó"],
@@ -78,19 +79,19 @@ export function RequestDetail({ s, r }: { s: AgencyState; r: BookingRequest }) {
         <span className="lbl">Solicitud del viajero</span>
         <Status k="warn">Por revisar</Status>
       </div>
-      <div className="flex items-end justify-between gap-3 mt-2">
+      <div data-shared="folio" className="flex items-end justify-between gap-3 mt-2">
         <div>
           <div className="text-xs mut">Folio</div>
           <div className="nm text-lg font-semibold">{r.folio}</div>
         </div>
-        <div className="text-right">
+        <div className={"text-right" + (lit ? " reqlit px-2 py-1 -mr-2" : "")}>
           <div className="text-xs mut">Total solicitado</div>
           <div className="tn text-lg font-semibold">{fmt(r.total)}</div>
         </div>
       </div>
       <dl className="mt-3 flex flex-col gap-1.5 text-sm">
         {rows.map(([k, v]) => (
-          <div key={k} className="grid gap-3" style={{ gridTemplateColumns: "112px minmax(0,1fr)" }}>
+          <div key={k} className={"grid gap-3" + (lit && k === stayLabel ? " reqlit px-2 py-1 -mx-2" : "")} style={{ gridTemplateColumns: "112px minmax(0,1fr)" }}>
             <dt className="mut text-xs pt-0.5">{k}</dt>
             <dd className="font-medium">{v}</dd>
           </div>

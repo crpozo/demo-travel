@@ -127,7 +127,11 @@ function Ocean({ matRef }: { matRef: { current: THREE.MeshPhysicalMaterial | nul
 }
 
 /** Cámara orbital con amortiguación y transición suave hacia el encuadre pedido. */
-function Rig({ pose, poseKey, autoRotate }: { pose: CamPose; poseKey: string | number; autoRotate: boolean }) {
+function Rig({ pose, poseKey, autoRotate, snap, onSettle }: { pose: CamPose; poseKey: string | number; autoRotate: boolean; snap: boolean; onSettle?: () => void }) {
+  const settle = useRef(onSettle);
+  settle.current = onSettle;
+  const jump = useRef(snap);
+  jump.current = snap;
   const ctl = useRef<OrbitControlsImpl>(null);
   const camera = useThree((s) => s.camera);
   const anim = useRef(0);
@@ -139,12 +143,13 @@ function Rig({ pose, poseKey, autoRotate }: { pose: CamPose; poseKey: string | n
     [poseKey],
   );
   useEffect(() => {
-    if (first.current || reducedMotion()) {
+    if (first.current || jump.current || reducedMotion()) {
       first.current = false;
       camera.position.copy(to.p);
       ctl.current?.target.copy(to.t);
       ctl.current?.update();
       anim.current = 0;
+      settle.current?.();
     } else {
       anim.current = 2.2;
     }
@@ -158,6 +163,7 @@ function Rig({ pose, poseKey, autoRotate }: { pose: CamPose; poseKey: string | n
     c.target.lerp(to.t, k);
     anim.current -= d;
     if (camera.position.distanceTo(to.p) < 0.02) anim.current = 0;
+    if (anim.current <= 0) settle.current?.();
   }, -1);
   return (
     <OrbitControls
@@ -175,10 +181,25 @@ function Rig({ pose, poseKey, autoRotate }: { pose: CamPose; poseKey: string | n
       autoRotate={autoRotate && !reducedMotion()}
       autoRotateSpeed={0.75}
       onStart={() => {
+        if (anim.current > 0) settle.current?.();
         anim.current = 0;
       }}
     />
   );
+}
+
+/** Avisa cuando la escena ya dibujó (dos fotogramas con su contenido montado) para la clave dada. */
+function Ready({ k, onReady }: { k: string | number; onReady?: (k: string | number) => void }) {
+  const n = useRef(0);
+  const last = useRef(k);
+  useFrame(() => {
+    if (last.current !== k) {
+      last.current = k;
+      n.current = 0;
+    }
+    if (n.current < 2 && ++n.current === 2) onReady?.(k);
+  });
+  return null;
 }
 
 export interface TravelCanvasProps {
@@ -190,10 +211,17 @@ export interface TravelCanvasProps {
   /** La vista está en pantalla: fuera de ella el render se detiene. */
   active: boolean;
   sea?: SeaTone;
+  /** El encuadre se aplica sin transición (punto de partida de una entrada). */
+  snap?: boolean;
+  /** Cada clave nueva vuelve a avisar con `onReady` cuando la escena ha dibujado. */
+  readyKey?: string | number;
+  onReady?: (k: string | number) => void;
+  /** La cámara llegó al encuadre pedido (o el viajero tomó el control). */
+  onSettle?: () => void;
   children: ReactNode;
 }
 
-export default function TravelCanvas3D({ amb, pose, poseKey, autoRotate, active, sea = "caribe", children }: TravelCanvasProps) {
+export default function TravelCanvas3D({ amb, pose, poseKey, autoRotate, active, sea = "caribe", snap = false, readyKey = 0, onReady, onSettle, children }: TravelCanvasProps) {
   const atm = useRef<Atmos>({ night: 0 });
   const seaMat = useRef<THREE.MeshPhysicalMaterial | null>(null);
   return (
@@ -208,8 +236,11 @@ export default function TravelCanvas3D({ amb, pose, poseKey, autoRotate, active,
         </Environment>
         <Ocean matRef={seaMat} />
         <ContactShadows position={[0, 0.1, 0]} scale={36} resolution={1024} blur={3} far={6} opacity={0.42} color="#1A232D" />
-        <Suspense fallback={null}>{children}</Suspense>
-        <Rig pose={pose} poseKey={poseKey} autoRotate={autoRotate} />
+        <Suspense fallback={null}>
+          {children}
+          <Ready k={readyKey} onReady={onReady} />
+        </Suspense>
+        <Rig pose={pose} poseKey={poseKey} autoRotate={autoRotate} snap={snap} onSettle={onSettle} />
       </AtmosCtx.Provider>
     </Canvas>
   );

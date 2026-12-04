@@ -206,6 +206,23 @@ export interface UiState {
   cabin?: { h: number; n: number } | null;
   /** Perfil elegido en "Explorar y Cotizar" (id de cliente o null = invitado). */
   profile?: string | null;
+  /** Elemento que viaja entre vistas (foto de la ficha → visor 3D, folio → expediente). */
+  handoff?: Handoff | null;
+  /** Solicitud que Operaciones abre al entrar (folio exacto); `n` cambia en cada petición. */
+  openReq?: { folio: string; n: number } | null;
+}
+
+export interface Handoff {
+  id: number;
+  kind: "foto" | "folio";
+  /** Posición de partida en pantalla: x, y, ancho y alto. */
+  rect: [number, number, number, number];
+  src?: string;
+  alt?: string;
+  folio?: string;
+  total?: number;
+  /** Ya llegó a su destino: la vista de destino toma el relevo. */
+  landed?: boolean;
 }
 
 export interface AgencyStats {

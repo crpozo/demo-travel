@@ -95,7 +95,7 @@ export function ConciergeView() {
       setDecision(`Aceptó la configuración de ${sd.via === "3d" ? "Explorar en 3D" : "Explorar y Cotizar"}`);
       setMsgs([
         { id: uid(), k: "sys", text: `Viene de ${sd.via === "3d" ? "Explorar en 3D" : "Explorar y Cotizar"}: ${r.d.n} · ${r.mes} · ${r.ad + r.ni} viajeros` },
-        { id: uid(), k: "a", text: `Hola${c.kind === "web" ? "" : " " + first}, te preparé ${r.d.n} en ${r.mes.toLowerCase()} con ${r.hotels[s0.h].n}. Puedes cambiar el vuelo o el hotel aquí mismo y reservar con el 30%.` },
+        { id: uid(), k: "a", text: `Hola${c.kind === "web" ? "" : " " + first}, te preparé ${r.d.n} en ${r.mes.toLowerCase()} con ${r.hotels[s0.h].n}. Puedes cambiar el vuelo o ${sd.destKey === "crucero" ? "la cabina" : "el hotel"} aquí mismo y reservar con el 30%.` },
         { id: uid(), k: "opts", trip: r, pnr: sd.pnr },
       ]);
       if (sd.destKey === "crucero") dispatch({ type: "UI", ui: { cabin: { h: sd.h, n: uid() } } });
@@ -211,6 +211,19 @@ export function ConciergeView() {
     setHitl({ step: 1, mode: "deposit", done: null });
     add({ k: "req", folio, total: tot, dest: cur.d.n, stay: shortHotel(cur.hotels[sel.h].n), updated });
     if (!silent) toast(`Solicitud ${folio} enviada a la agencia.`);
+  }
+  /** «Ver en Panel Agencia»: abre el expediente de esa solicitud; el folio y el total viajan a la vista de la agencia.
+      Solo navega, así que repetirlo no crea ni cambia ninguna solicitud. */
+  function viewInAgency(folio: string, el: HTMLElement | null) {
+    const st = useAgencyStore.getState(),
+      req = st.data.requests.find((x) => x.folio === folio);
+    if (!req) {
+      toast("Esa solicitud ya no está disponible. Vuelve a solicitar la reserva.", "warn");
+      return;
+    }
+    const b = el?.getBoundingClientRect();
+    dispatch({ type: "UI", ui: { openReq: { folio, n: uid() }, handoff: b && b.width > 20 ? { id: uid(), kind: "folio", rect: [b.left, b.top, b.width, b.height], folio, total: req.total } : null } });
+    st.setTab("operaciones");
   }
   function prepare(mode: BookingMode) {
     if (needQuote() || !pnr) return;
@@ -341,7 +354,7 @@ export function ConciergeView() {
                 approval={approval}
               />
             ) : m.k === "req" ? (
-              <RequestCard key={m.id} folio={m.folio} total={m.total} dest={m.dest} stay={m.stay} updated={m.updated} />
+              <RequestCard key={m.id} folio={m.folio} total={m.total} dest={m.dest} stay={m.stay} updated={m.updated} onView={(el) => viewInAgency(m.folio, el)} />
             ) : m.k === "adv" ? (
               <AdviceCard key={m.id} advice={m.advice} simulated={m.simulated} live={m.trip === cur && !hitl.done} applied={m.trip === cur && isApplied(m.advice, sel)} onApply={() => m.advice.alt && m.advice.apply && choose(m.advice.apply, `Cambio aplicado: ${m.advice.alt.title}${m.advice.alt.sel.f !== m.advice.current.sel.f ? " con " + m.advice.alt.flight.split(" · ")[0] : ""}`)} />
             ) : (
@@ -427,7 +440,7 @@ export function ConciergeView() {
           </button>
         </form>
       </div>
-      {aud === "cliente" ? <ClientAside s={s} c={c} myTrips={myTrips} requests={s.requests} /> : <AdvisorAside s={s} c={c} myTrips={myTrips} onAttend={setFocus} onRestart={() => setRk((x) => x + 1)} />}
+      {aud === "cliente" ? <ClientAside s={s} c={c} myTrips={myTrips} requests={s.requests} cruise={cur?.key === "crucero"} /> : <AdvisorAside s={s} c={c} myTrips={myTrips} onAttend={setFocus} onRestart={() => setRk((x) => x + 1)} />}
     </div>
   );
 }

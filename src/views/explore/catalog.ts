@@ -120,6 +120,11 @@ export function explorePkg(k: DestKey, F: ExploreFilters, h?: number): ExplorePk
   return { id: k + "-" + hi, k, h: hi, f: fi, r, items, tot, pp: Math.round(tot / pax), hotel: r.hotels[hi], flight: r.flights[fi], par, inSeason: E.months.includes(mi), over: F.max ? Math.round(tot / pax) > F.max : false };
 }
 
+/** Opción más económica del destino con los filtros actuales (el «desde» real). */
+export function minPkg(k: DestKey, F: ExploreFilters): ExplorePkg {
+  return DEST[k].hot.map((_, h) => explorePkg(k, F, h)).reduce((a, b) => (b.pp < a.pp ? b : a));
+}
+
 /** Interpreta la búsqueda en lenguaje natural sobre los filtros actuales. */
 export function parseExplore(text: string, base: ExploreFilters): ExploreFilters {
   const q = parseQuery(text),

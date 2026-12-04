@@ -1,17 +1,17 @@
 /* Explorar en 3D: tres maquetas WebGL (Three.js / React Three Fiber, geometría procedural)
    con configuración y precio en vivo. El escenario y cada escena se cargan bajo demanda. */
-import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { LineItem } from "@/types/agency";
 import { SEM } from "@/data/seed";
 import { li, sum } from "@/lib/agency";
-import { fmt } from "@/lib/format";
+import { fmt, reducedMotion } from "@/lib/format";
 import { useAgency, useAgencyStore } from "@/store/useAgencyStore";
 import { AN } from "@/components/ui/AnimatedNumber";
 import { Check, MessageSquare } from "@/components/ui/icons";
 import { Stepper } from "@/components/ui/primitives";
 import { Seg } from "@/components/ui/SegmentedControl";
-import { EXPLODED_ISO, EXPLODED_POSE, PRESETS, ZONE_POSE, cabinPose, deckPose, galStopPose, type CamPose } from "@/scenes3d/poses";
+import { DECK9_ENTRY, EXPLODED_ISO, EXPLODED_POSE, PRESETS, ZONE_POSE, cabinPose, deckPose, galStopPose, type CamPose } from "@/scenes3d/poses";
 import { SCENES, explorePkg, type ExploreFilters, type SceneKey } from "@/views/explore/catalog";
 import { cruiseRouteText } from "@/views/explore/cruiseRoute";
 import { useArmar } from "@/views/explore/useArmar";
@@ -37,7 +37,7 @@ export default function Explore3DView() {
   const scene: SceneKey = isSceneKey(s.ui.scene) ? s.ui.scene : "crucero";
   const [amb, setAmb] = useState<Amb>("dia");
   /** Encuadre pedido a la cámara; `n` cambia en cada petición para relanzar la transición. */
-  const [shot, setShot] = useState<{ pose: CamPose; n: number }>({ pose: PRESETS[scene].inicio, n: 0 });
+  const [shot, setShot] = useState<{ pose: CamPose; n: number; snap?: boolean }>({ pose: PRESETS[scene].inicio, n: 0 });
   const [auto, setAuto] = useState(false);
   const paxSeed = s.ui.pax;
   const [F, setF] = useState(() => (paxSeed ? { ad: paxSeed.ad, ni: paxSeed.ni } : { ad: 2, ni: 0 }));
@@ -97,6 +97,89 @@ export default function Explore3DView() {
     setAuto(false);
     setPlaying(false);
   }, [scene]);
+
+  /* ---- entrada desde la ficha de Explorar ----
+     La foto de la ficha llega volando al marco (SharedFlight) y se queda de fondo hasta que la maqueta
+     dibuja; entonces se revela con una sola entrada de cámara y los marcadores aparecen al terminar. */
+  const hand = s.ui.handoff && s.ui.handoff.kind === "foto" ? s.ui.handoff : null;
+  const handId = hand ? hand.id : null,
+    landed = !!hand && !!hand.landed;
+  const [intro, setIntro] = useState<{ id: number; src: string; out: boolean } | null>(null);
+  const [ready, setReady] = useState<string | number>(0);
+  /** Marcadores ocultos mientras dura la entrada. */
+  const [quiet, setQuiet] = useState(false);
+  const [slow, setSlow] = useState(false);
+  const revealing = useRef(false);
+  const [revealN, setRevealN] = useState(0);
+  const entryPose = (): { from: CamPose; to: CamPose } => (scene === "crucero" ? { from: EXPLODED_POSE, to: DECK9_ENTRY } : { from: PRESETS[scene].iso, to: PRESETS[scene].inicio });
+  useEffect(() => {
+    if (handId === null) {
+      // El traspaso terminó o se canceló: la maqueta queda como siempre.
+      setIntro(null);
+      setSlow(false);
+      if (!revealing.current) setQuiet(false);
+      return;
+    }
+    const h = useAgencyStore.getState().data.ui.handoff;
+    if (!h || !webgl) {
+      dispatch({ type: "UI", ui: { handoff: null } });
+      return;
+    }
+    setIntro({ id: h.id, src: h.src || "", out: false });
+    setQuiet(true);
+    setSlow(false);
+    setAuto(false);
+    revealing.current = false;
+    if (scene === "crucero") {
+      setDeck(9);
+      setExploded(true);
+    }
+    setShot((c) => ({ pose: entryPose().from, n: c.n + 1, snap: true }));
+    // Solo al llegar un traspaso nuevo; `scene` ya viene fijado por la misma acción.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [handId]);
+  // Si la maqueta deja de estar disponible a mitad de la entrada, se muestra la alternativa sin foto.
+  useEffect(() => {
+    if (!webgl && handId !== null) dispatch({ type: "UI", ui: { handoff: null } });
+  }, [webgl, handId, dispatch]);
+  // Aviso discreto si la maqueta tarda con la foto ya en su marco.
+  useEffect(() => {
+    if (!landed || !intro || intro.out) return;
+    const t = window.setTimeout(() => setSlow(true), 450);
+    return () => window.clearTimeout(t);
+  }, [landed, intro]);
+  // Foto en su marco + maqueta dibujada: se revela y la cámara hace su única entrada.
+  const canReveal = !!intro && !intro.out && landed && ready === intro.id;
+  useEffect(() => {
+    if (!canReveal) return;
+    revealing.current = true;
+    setIntro((i) => (i ? { ...i, out: true } : i));
+    setSlow(false);
+    setShot((c) => ({ pose: entryPose().to, n: c.n + 1 }));
+    setRevealN((n) => n + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canReveal]);
+  // Con la foto ya fundida, el traspaso termina.
+  const outId = intro && intro.out ? intro.id : null;
+  useEffect(() => {
+    if (outId === null) return;
+    const t = window.setTimeout(() => dispatch({ type: "UI", ui: { handoff: null } }), reducedMotion() ? 0 : 460);
+    return () => window.clearTimeout(t);
+  }, [outId, dispatch]);
+  // Red de seguridad: los marcadores aparecen aunque la cámara no llegue a avisar.
+  useEffect(() => {
+    if (!revealN) return;
+    const t = window.setTimeout(() => {
+      revealing.current = false;
+      setQuiet(false);
+    }, 2600);
+    return () => window.clearTimeout(t);
+  }, [revealN]);
+  const settled = () => {
+    if (!revealing.current) return;
+    revealing.current = false;
+    setQuiet(false);
+  };
 
   /* ---- precios y configuración ----
      Solo dependen de la configuración del viaje: el ambiente (Día / Atardecer / Noche), la cámara
@@ -222,15 +305,21 @@ export default function Explore3DView() {
 
   const noScene = <NoScene3D cruise={scene === "crucero" ? { deck, cabin, filters: baseF, pickDeck, pickCabin } : undefined} />;
   const canvas = (
-    <div ref={setStage} className={"s3d amb-" + amb} aria-label={`Maqueta 3D de ${SCENES[scene].n}. Arrastra para girar.`} role="application">
+    <div ref={setStage} data-shared="foto" className={"s3d amb-" + amb + (quiet ? " quiet" : "")} aria-label={`Maqueta 3D de ${SCENES[scene].n}. Arrastra para girar.`} role="application">
       <Suspense fallback={<div className="absolute inset-0 flex items-center justify-center text-sm mut">Preparando la maqueta 3D…</div>}>
-        <TravelCanvas3D amb={amb} pose={shot.pose} poseKey={shot.n} autoRotate={auto} active={active && onScreen} sea={scene === "crucero" ? "caribe" : "turquesa"}>
+        <TravelCanvas3D amb={amb} pose={shot.pose} poseKey={shot.n} snap={!!shot.snap} autoRotate={auto} active={active && onScreen} sea={scene === "crucero" ? "caribe" : "turquesa"} readyKey={intro ? intro.id : 0} onReady={setReady} onSettle={settled}>
           {scene === "crucero" ? <CruiseScene3D deck={deck} cabin={cabin} addons={addons} exploded={exploded} pickDeck={pickDeck} pickCabin={pickCabin} /> : scene === "galapagos" ? <GalapagosScene3D day={day} jump={jump} onArrive={setArrived} /> : <ResortScene3D zone={zone} pickZone={pickZone} />}
         </TravelCanvas3D>
       </Suspense>
       <div className="absolute text-xs px-2 py-1 rounded hint3d" style={{ left: 12, bottom: 12, pointerEvents: "none" }}>
         Arrastra para girar · toca una zona
       </div>
+      {intro && (landed || intro.out) && intro.src && <img className="s3d-cover" data-out={intro.out ? "1" : "0"} src={intro.src} alt="" aria-hidden="true" />}
+      {intro && !intro.out && landed && slow && (
+        <div className="absolute text-xs px-2 py-1 rounded hint3d" role="status" style={{ left: 12, bottom: 12, zIndex: 26, pointerEvents: "none" }}>
+          Preparando la maqueta 3D…
+        </div>
+      )}
       {scene === "crucero" && (
         <button
           className="b2 absolute"

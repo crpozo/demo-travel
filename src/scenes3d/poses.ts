@@ -56,6 +56,8 @@ export function cabinPose(k: CabinKey): CamPose {
 
 /** Cámara general con las cubiertas separadas: encuadra hasta la chimenea de la cubierta 12. */
 export const EXPLODED_POSE: CamPose = { pos: [11.5, 8.2, 17], target: [0.4, 2.7, 0] };
+/** Final de la entrada desde Explorar: la cubierta 9 al centro, con sus cabinas y las otras cubiertas sin taparse. */
+export const DECK9_ENTRY: CamPose = { pos: [7.2, 8.6, 11.8], target: [-0.4, 3.1, 0.2] };
 /** Isométrica con las cubiertas separadas. */
 export const EXPLODED_ISO: CamPose = { pos: [14.6, 12.2, 14.6], target: [0.4, 2.6, 0] };
 
