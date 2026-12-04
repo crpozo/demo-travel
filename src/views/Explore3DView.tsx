@@ -293,7 +293,7 @@ export default function Explore3DView() {
     const cats = scene === "crucero" ? CABINS.map(([k, n, h]) => ({ k, n: n.replace("Suite con balcón", "Balcón"), pp: explorePkg(destKey, baseF, h).pp })) : [];
     return { destKey, baseF, cabinOpt, galOpt, o, pax, noches, rooms, extras, total, config, fare, delta, cats };
   }, [scene, F, cabin, change, addons, galCab, zone, view]);
-  const { baseF, o, pax, noches, extras, total, config, fare, delta, cats, cabinOpt } = priced;
+  const { baseF, o, pax, noches, extras, total, config, fare, delta, cabinOpt } = priced;
   const cabinPhotoKey = CABIN_PHOTO[cabin];
   const reserve = () => armar({ ...o, items: o.items.concat(extras), tot: total }, { ...baseF, style: scene === "resort" ? "todo" : "boutique" }, s.ui.profile !== undefined ? s.ui.profile : "sofia", extras);
 
@@ -419,15 +419,8 @@ export default function Explore3DView() {
           <div className="px-5 pt-5 pb-3 bb">
             <div className="lbl">Tu configuración</div>
             <div className="ed text-2xl mt-1">{SCENES[scene].n}</div>
+            <div className="text-sm mut mt-1">{config[0][1]}</div>
           </div>
-          <dl className="px-5 py-3 flex flex-col gap-2 text-sm bb">
-            {config.map(([k, v], i) => (
-              <div key={k + i} className="flex justify-between gap-3">
-                <dt className="mut shrink-0">{k}</dt>
-                <dd className="font-medium text-right">{v}</dd>
-              </div>
-            ))}
-          </dl>
           <div className="px-5 py-3 flex flex-col gap-2 bb">
             <Stepper label="Adultos" value={F.ad} min={1} max={6} onChange={(v) => setF((f) => ({ ...f, ad: v }))} />
             <Stepper label={"Niños"} value={F.ni} min={0} max={4} onChange={(v) => setF((f) => ({ ...f, ni: v }))} />
@@ -455,16 +448,6 @@ export default function Explore3DView() {
                     <span className="tn font-semibold">{fmt(o.pp)}</span>
                     <span className="text-xs mut"> por persona</span>
                   </div>
-                  <ul className="mt-1 flex flex-col text-xs mut" aria-label="Diferencia con las otras categorías">
-                    {cats
-                      .filter((c) => c.k !== cabin)
-                      .map((c) => (
-                        <li key={c.k} className="flex justify-between gap-2">
-                          <span>{c.n}</span>
-                          <span className="tn">{(c.pp > o.pp ? "+" : "−") + fmt(Math.abs(c.pp - o.pp)) + " p/p"}</span>
-                        </li>
-                      ))}
-                  </ul>
                 </div>
               </div>
             )}
@@ -521,17 +504,10 @@ export default function Explore3DView() {
               </motion.div>
             )}
           </AnimatePresence>
-          <div className="px-5 py-3 flex flex-col gap-1.5 text-sm bb">
-            <div className="lbl mb-1">Desglose de tarifa</div>
-            {fare.map(([l, v]) => (
-              <div key={l} className="flex justify-between gap-3">
-                <span className="mut">{l}</span>
-                <span className="tn">{fmt(v)}</span>
-              </div>
-            ))}
-            <div className="flex justify-between gap-3 bt pt-2 mt-1">
+          <div className="px-5 py-4 flex flex-col gap-1 text-sm">
+            <div className="flex items-baseline justify-between gap-3">
               <span className="font-semibold">Total</span>
-              <span className="text-xl font-semibold">
+              <span className="text-2xl font-semibold">
                 <AN v={total} f={fmt} />
               </span>
             </div>
@@ -547,21 +523,24 @@ export default function Explore3DView() {
                 {" por persona"}
               </span>
             </div>
-          </div>
-          <div className="px-5 py-3 text-sm flex flex-col gap-1.5">
-            <div className="flex gap-2">
-              <Check size={15} color={SEM.ok} style={{ marginTop: 2 }} />
+            <details className="xfare mt-2">
+              <summary className="lnk text-xs font-medium">Ver desglose de tarifa</summary>
+              <div className="flex flex-col gap-1.5 mt-2">
+                {fare.map(([l, v]) => (
+                  <div key={l} className="flex justify-between gap-3">
+                    <span className="mut">{l}</span>
+                    <span className="tn">{fmt(v)}</span>
+                  </div>
+                ))}
+              </div>
+            </details>
+            <div className="flex gap-2 text-xs mut mt-2">
+              <Check size={14} color={SEM.ok} style={{ marginTop: 1 }} />
               <span>
                 {"Cancelación gratuita hasta "}
                 <span className="tn">{o.par.cancel}</span>
-                {" días antes de la salida."}
-              </span>
-            </div>
-            <div className="flex gap-2">
-              <Check size={15} color={SEM.ok} style={{ marginTop: 2 }} />
-              <span>
-                {"Reservas con "}
-                <span className="tn">{fmt(total * 0.3)}</span>; el saldo se paga hasta 30 días antes.
+                {" días antes · reservas con "}
+                <span className="tn">{fmt(total * 0.3)}</span>
               </span>
             </div>
           </div>

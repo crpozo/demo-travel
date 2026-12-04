@@ -5,7 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ZONES, type Zone, type ZoneId } from "@/views/explore3d/data";
-import { AtmosCtx, C, Clones, GlowMaterial, Hotspot, Matte, Metal, NightLight, pickProps, smooth, type Clone } from "./kit";
+import { AtmosCtx, C, Clones, GlowMaterial, Hotspot, Matte, Metal, NightLight, Paint, noise2, pickProps, shoreField, smooth, useShore, type Clone } from "./kit";
 import type { Vec3 } from "./poses";
 
 /** Altura del terreno: meseta ajardinada, playa en pendiente y caída suave al mar. */
@@ -20,7 +20,8 @@ function groundY(x: number, z: number): number {
 
 const SAND = new THREE.Color(C.sand),
   WET = new THREE.Color("#CFC4A8"),
-  GARDEN = new THREE.Color("#CBCDB6");
+  GARDEN = new THREE.Color("#CBCDB6"),
+  LAWN = new THREE.Color("#9DB183");
 
 function groundGeo(): THREE.BufferGeometry {
   const g = new THREE.PlaneGeometry(30, 24, 90, 72);
@@ -34,7 +35,9 @@ function groundGeo(): THREE.BufferGeometry {
       z = pos.getZ(i),
       y = groundY(x, z);
     pos.setY(i, y);
-    c.copy(GARDEN).lerp(SAND, smooth(0.6, 1.5, z));
+    // Césped detrás de las villas y alrededor del edificio; arena clara hacia la playa.
+    c.copy(LAWN).offsetHSL(0, 0, (noise2(x * 1.7, z * 1.7) - 0.5) * 0.07);
+    c.lerp(GARDEN, smooth(-1.6, -0.5, z)).lerp(SAND, smooth(0.6, 1.5, z));
     c.lerp(WET, smooth(0.12, -0.05, y));
     col[i * 3] = c.r;
     col[i * 3 + 1] = c.g;
@@ -94,6 +97,21 @@ const POLES: Clone[] = UMBRELLAS.map((u) => ({ p: [u.p[0], u.p[1] + 0.3, u.p[2]]
 const LOUNGERS: Clone[] = [1.15, 1.75, 2.35].flatMap((z): Clone[] => [{ p: [0.92, 0.7, z] }, { p: [7.08, 0.7, z] }]);
 const COLUMNS: Clone[] = [1.6, 4.6].flatMap((x): Clone[] => [-0.3, 0.42].map((z): Clone => ({ p: [x, 0.98, z] })));
 
+/** Dos tumbonas bajo cada sombrilla de playa. */
+const BEACH_BEDS: Clone[] = UMBRELLAS.flatMap((u): Clone[] => [-0.26, 0.26].map((dx): Clone => ({ p: [u.p[0] + dx, groundY(u.p[0] + dx, 3.45) + 0.07, 3.45] })));
+const BEACH_PADS: Clone[] = BEACH_BEDS.map((b) => ({ p: [b.p[0], b.p[1] + 0.035, b.p[2] - 0.03] }));
+
+/* Muelle de teca con pabellón sobre el agua. */
+const PIER_X = 4.3;
+const PIER_Y = 0.24;
+const PIER_POSTS: Clone[] = [3.9, 4.9, 5.9, 6.9, 7.7, 9.3].flatMap((z): Clone[] => [-1, 1].map((sg): Clone => ({ p: [PIER_X + sg * (z > 7.5 ? 0.85 : 0.3), PIER_Y - 0.5, z] })));
+const PAV_POSTS: Clone[] = [-0.8, 0.8].flatMap((dx): Clone[] => [7.75, 9.25].map((z): Clone => ({ p: [PIER_X + dx, PIER_Y + 0.5, z] })));
+const SHRUBS: Clone[] = [
+  [-9.4, -0.6], [-7.85, -0.5], [-6.35, -0.55], [-4.85, -0.5], [-3.35, -0.55], [-1.85, -0.5], [-0.3, -0.6], [3.6, -5.6], [4.4, -6], [8.6, -3], [8.8, -4.2], [8.5, -5.4], [-1.2, -1.6], [0.4, -2.6], [2, -3.4], [-9.6, -4], [-5, -4.6], [-7.6, -7.4],
+].map(([x, z], i): Clone => ({ p: [x, G0 + 0.09, z], s: [1 + (i % 3) * 0.25, 0.8 + (i % 2) * 0.2, 1 + ((i + 1) % 3) * 0.2], ry: i }));
+/** Celosía de teca en la fachada del edificio. */
+const FINS: Clone[] = Array.from({ length: 7 }, (_, i): Clone => ({ p: [1.02 + i * 0.11, 0, 0] }));
+
 const FLOORS = 5;
 const FLOOR_H = 0.62;
 const BQ: Vec3 = [6.2, G0, -4.2];
@@ -126,6 +144,8 @@ const zoneById = (id: ZoneId): Zone => ZONES.find((z) => z.id === id) ?? ZONES[0
 
 export default function ResortScene3D({ zone, pickZone }: Props) {
   const ground = useMemo(groundGeo, []);
+  // La playa para el mar: bajío turquesa y espuma que rompe en la orilla.
+  useShore(useMemo(() => shoreField([-15, -14, 30, 24], (x, z) => groundY(x, z) / 0.24, 1.9, 192), []));
   const palm = useMemo(palmGeos, []);
   useEffect(
     () => () => {
@@ -255,9 +275,33 @@ export default function ResortScene3D({ zone, pickZone }: Props) {
           <boxGeometry args={[BQ_W + 0.16, 0.1, BQ_D + 0.5]} />
           <Matte color={C.stone} />
         </mesh>
-        <mesh position={[-0.9, FLOORS * FLOOR_H + 0.3, -0.3]} castShadow>
-          <boxGeometry args={[1.2, 0.4, 1]} />
+        <mesh position={[-1.05, FLOORS * FLOOR_H + 0.3, -0.45]} castShadow>
+          <boxGeometry args={[1, 0.4, 0.9]} />
           <Matte color={C.white} />
+        </mesh>
+        {/* Azotea: piscina, deck de teca y baranda de vidrio */}
+        <mesh position={[0.55, FLOORS * FLOOR_H + 0.115, 0.25]} receiveShadow>
+          <boxGeometry args={[2.3, 0.03, 1.5]} />
+          <Matte color={C.teak} />
+        </mesh>
+        <mesh position={[0.7, FLOORS * FLOOR_H + 0.135, 0.5]}>
+          <boxGeometry args={[1.6, 0.03, 0.7]} />
+          <GlowMaterial color={C.pool} glow={C.poolGlow} max={1.6} base={0.06} roughness={0.05} metalness={0.25} />
+        </mesh>
+        <mesh position={[0.55, FLOORS * FLOOR_H + 0.25, 1.02]}>
+          <boxGeometry args={[2.3, 0.26, 0.014]} />
+          <meshPhysicalMaterial color="#CFE0E2" roughness={0.04} metalness={0.1} clearcoat={1} transparent opacity={0.4} />
+        </mesh>
+        <group position={[0, (FLOORS * FLOOR_H) / 2, BQ_D / 2 + 0.5]}>
+          <Clones items={FINS}>
+            <boxGeometry args={[0.045, FLOORS * FLOOR_H, 0.05]} />
+            <Matte color={C.teak} />
+          </Clones>
+        </group>
+        {/* Marquesina de la entrada */}
+        <mesh position={[-1.15, 0.5, BQ_D / 2 + 0.75]} castShadow>
+          <boxGeometry args={[1.1, 0.05, 0.9]} />
+          <Matte color={C.teak} />
         </mesh>
         <NightLight position={[0, 1.4, 2.4]} max={6} distance={7} />
       </group>
@@ -287,6 +331,66 @@ export default function ResortScene3D({ zone, pickZone }: Props) {
         <cylinderGeometry args={[0.014, 0.014, 0.6, 6]} />
         <Metal color="#8B9096" />
       </Clones>
+
+      <Clones items={BEACH_BEDS}>
+        <boxGeometry args={[0.24, 0.06, 0.62]} />
+        <Matte color={C.teak} />
+      </Clones>
+      <Clones items={BEACH_PADS}>
+        <boxGeometry args={[0.2, 0.035, 0.54]} />
+        <Matte color={C.white} />
+      </Clones>
+      <Clones items={SHRUBS}>
+        <icosahedronGeometry args={[0.2, 1]} />
+        <meshStandardMaterial color="#6F8A5C" roughness={0.85} />
+      </Clones>
+
+      {/* Muelle con pabellón sobre el agua y lancha del resort */}
+      <group position={[0, 0, -1.2]}>
+        <mesh position={[PIER_X, PIER_Y, 5.55]} castShadow receiveShadow>
+          <boxGeometry args={[0.7, 0.06, 4.1]} />
+          <Matte color={C.teak} />
+        </mesh>
+        <mesh position={[PIER_X, PIER_Y, 8.5]} castShadow receiveShadow>
+          <boxGeometry args={[1.9, 0.06, 1.8]} />
+          <Matte color={C.teak} />
+        </mesh>
+        <Clones items={PIER_POSTS}>
+          <cylinderGeometry args={[0.04, 0.04, 1, 8]} />
+          <Matte color="#8E7B62" roughness={0.85} coat={0} />
+        </Clones>
+        <Clones items={PAV_POSTS}>
+          <boxGeometry args={[0.05, 1, 0.05]} />
+          <Matte color={C.teak} />
+        </Clones>
+        <mesh position={[PIER_X, PIER_Y + 1.22, 8.5]} rotation-y={Math.PI / 4} castShadow>
+          <coneGeometry args={[1.5, 0.5, 4]} />
+          <Matte color="#CDB991" roughness={0.9} coat={0} />
+        </mesh>
+        <mesh position={[PIER_X, PIER_Y + 0.1, 8.5]} castShadow>
+          <boxGeometry args={[0.9, 0.14, 0.7]} />
+          <Matte color={C.white} />
+        </mesh>
+        <mesh position={[PIER_X, PIER_Y + 0.99, 8.5]}>
+          <boxGeometry args={[1.5, 0.02, 1.4]} />
+          <GlowMaterial color={C.white} max={1.6} roughness={0.7} />
+        </mesh>
+        <NightLight position={[PIER_X, PIER_Y + 0.8, 8.5]} max={5} distance={5} />
+        <group position={[PIER_X + 1.5, 0.06, 6.4]} rotation-y={Math.PI / 2 - 0.12}>
+          <mesh rotation-z={Math.PI / 2} scale={[0.55, 1, 1]} castShadow>
+            <capsuleGeometry args={[0.24, 0.9, 6, 14]} />
+            <Paint />
+          </mesh>
+          <mesh position={[-0.05, 0.13, 0]}>
+            <boxGeometry args={[0.95, 0.03, 0.36]} />
+            <Matte color={C.teak} />
+          </mesh>
+          <mesh position={[0.2, 0.23, 0]} rotation-z={-0.35}>
+            <boxGeometry args={[0.03, 0.18, 0.34]} />
+            <meshPhysicalMaterial color="#CFE0E2" roughness={0.04} clearcoat={1} transparent opacity={0.5} />
+          </mesh>
+        </group>
+      </group>
 
       {/* Hotspots por encima de los techos para que nunca tapen las villas ni otras etiquetas. */}
       <Hotspot position={[-4.85, 2.7, 0.3]} on={zone === "villas"} onPick={() => pickZone(zoneById("villas"))}>

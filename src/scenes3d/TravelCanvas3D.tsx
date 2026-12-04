@@ -8,7 +8,7 @@ import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { reducedMotion } from "@/lib/format";
 import type { Amb } from "@/views/explore3d/data";
-import { AtmosCtx, type Atmos } from "./kit";
+import { AtmosCtx, ShoreCtx, type Atmos, type ShoreField } from "./kit";
 import type { CamPose, Vec3 } from "./poses";
 
 export type SeaTone = "caribe" | "turquesa";
@@ -30,8 +30,9 @@ interface AmbSpec {
 }
 
 const AMB: Record<Amb, AmbSpec> = {
-  dia: { sky: "#E4EDEF", top: "#B7D0DC", sun: "#FFF3DE", sunI: 2.5, sunPos: [9, 15, 8], hemiSky: "#F3F8F8", hemiGround: "#BDB8A6", hemiI: 0.95, env: 0.55, night: 0, sea: { caribe: "#1F6F9C", turquesa: "#5CB7BB" } },
-  atardecer: { sky: "#F4D7BC", top: "#B9AFA8", sun: "#FFAE6C", sunI: 2.1, sunPos: [-15, 4.4, 7], hemiSky: "#F6DBC4", hemiGround: "#A38C7E", hemiI: 0.6, env: 0.4, night: 0.32, sea: { caribe: "#4B7389", turquesa: "#86ABA8" } },
+  dia: { sky: "#DCEBF1", top: "#8FBBD6", sun: "#FFF3DE", sunI: 2.6, sunPos: [9, 15, 8], hemiSky: "#F3F8F8", hemiGround: "#BDB8A6", hemiI: 0.9, env: 0.55, night: 0, sea: { caribe: "#17689A", turquesa: "#1F93AC" } },
+  // Atardecer: sol bajo y anaranjado con poco relleno, para que haya sombra y volumen en vez de un velo pálido.
+  atardecer: { sky: "#F3B98C", top: "#5E6F9A", sun: "#FF9550", sunI: 3.1, sunPos: [-14, 5.2, 9], hemiSky: "#E7B7A2", hemiGround: "#5F5158", hemiI: 0.4, env: 0.26, night: 0.14, sea: { caribe: "#2D5674", turquesa: "#3A8A96" } },
   noche: { sky: "#1A2130", top: "#06080D", sun: "#9FB6DC", sunI: 0.38, sunPos: [4, 16, -14], hemiSky: "#2B3652", hemiGround: "#11141B", hemiI: 0.38, env: 0.1, night: 1, sea: { caribe: "#0F2238", turquesa: "#12303F" } },
 };
 
@@ -56,7 +57,7 @@ function Sky({ uniforms }: { uniforms: { top: { value: THREE.Color }; horizon: {
 /** Luz de producto del crucero: sol más bajo, lateral y cálido, con menos relleno para que modele el casco. */
 const WARM: Partial<Record<Amb, Partial<AmbSpec>>> = {
   dia: { sun: "#FFE6C2", sunI: 3, sunPos: [12, 9.5, 9], hemiI: 0.78 },
-  atardecer: { sunI: 2.4, sunPos: [-14, 4.6, 8] },
+  atardecer: { sunI: 3.2, sunPos: [-14, 4.8, 8] },
 };
 
 function Atmosphere({ amb, sea, atm, seaMat }: { amb: Amb; sea: SeaTone; atm: { current: Atmos }; seaMat: { current: THREE.MeshPhysicalMaterial | null } }) {
@@ -151,26 +152,82 @@ function rippleTexture(): THREE.DataTexture {
   return t;
 }
 
+/* Sombreado del mar sobre el material físico: dos capas de ondas que se cruzan, reflejo del cielo
+   en ángulo rasante, manchas de oleaje y, si la escena entrega su costa, bajío claro y espuma. */
+const SEA_PARS = `
+uniform float uTime; uniform vec3 uSky; uniform sampler2D uShore; uniform vec4 uShoreBox; uniform float uShoreOn;
+varying vec3 vSeaPos; float seaFoam = 0.0;`;
+const SEA_COLOR = `
+{
+  vec2 sp = vSeaPos.xz;
+  vec3 seaV = normalize(cameraPosition - vSeaPos);
+  float seaFr = pow(1.0 - clamp(seaV.y, 0.0, 1.0), 4.0);
+  float day = clamp(dot(uSky, vec3(0.3333)), 0.0, 1.0);
+  float sw = sin(sp.x * 0.21 + uTime * 0.12 + sin(sp.y * 0.17) * 1.3) * sin(sp.y * 0.19 - uTime * 0.09 + sin(sp.x * 0.13) * 1.1);
+  diffuseColor.rgb *= 0.97 + 0.05 * sw;
+  float sh = 0.0;
+  vec2 suv = (sp - uShoreBox.xy) / uShoreBox.zw;
+  if (uShoreOn > 0.5 && suv.x > 0.0 && suv.x < 1.0 && suv.y > 0.0 && suv.y < 1.0) {
+    vec2 e = min(suv, 1.0 - suv);
+    sh = texture2D(uShore, suv).r * smoothstep(0.0, 0.05, min(e.x, e.y));
+  }
+  vec3 shallow = mix(diffuseColor.rgb, vec3(0.36, 0.84, 0.8) * day, 0.8);
+  diffuseColor.rgb = mix(diffuseColor.rgb, shallow, smoothstep(0.0, 0.92, sh));
+  float wob = sin(sp.x * 3.1 + uTime * 0.7) * 0.5 + sin(sp.y * 2.7 - uTime * 0.5) * 0.5;
+  float band = sin(sh * 15.0 - uTime * 1.1 + wob * 0.9);
+  seaFoam = smoothstep(0.9, 0.985, sh + wob * 0.02) + smoothstep(0.78, 1.0, band) * smoothstep(0.45, 0.95, sh) * 0.5;
+  seaFoam = clamp(seaFoam, 0.0, 1.0);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.97, 0.99, 0.98) * (0.3 + 0.7 * day), seaFoam * 0.9);
+  diffuseColor.rgb = mix(diffuseColor.rgb, uSky, seaFr * 0.42 * (1.0 - seaFoam));
+}`;
+const SEA_NORMAL = `(texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0 + (texture2D( normalMap, vNormalMapUv.yx * 2.3 + vec2(uTime * 0.021, -uTime * 0.016) ).xyz * 2.0 - 1.0) * vec3(0.7, 0.7, 0.0))`;
+
 /** Mar: malla amplia (se pierde en la niebla del horizonte) con oleaje discreto en cada frame. */
-function Ocean({ matRef }: { matRef: { current: THREE.MeshPhysicalMaterial | null } }) {
+function Ocean({ matRef, shore }: { matRef: { current: THREE.MeshPhysicalMaterial | null }; shore: { current: ShoreField | null } }) {
+  const scene = useThree((s) => s.scene);
   const geo = useMemo(() => {
     const g = new THREE.PlaneGeometry(420, 420, 120, 120);
     g.rotateX(-Math.PI / 2);
     return g;
   }, []);
   const ripple = useMemo(rippleTexture, []);
-  const rippleScale = useMemo(() => new THREE.Vector2(0.3, 0.3), []);
+  const rippleScale = useMemo(() => new THREE.Vector2(0.42, 0.42), []);
+  const u = useMemo(() => {
+    const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1, THREE.RGBAFormat);
+    blank.needsUpdate = true;
+    return { blank, uTime: { value: 0 }, uSky: { value: new THREE.Color(AMB.dia.sky) }, uShore: { value: blank as THREE.Texture }, uShoreBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uShoreOn: { value: 0 } };
+  }, []);
+  const compile = useMemo(
+    () => (sh: { uniforms: Record<string, unknown>; vertexShader: string; fragmentShader: string }) => {
+      Object.assign(sh.uniforms, { uTime: u.uTime, uSky: u.uSky, uShore: u.uShore, uShoreBox: u.uShoreBox, uShoreOn: u.uShoreOn });
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vSeaPos;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvSeaPos = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <common>", "#include <common>" + SEA_PARS)
+        .replace("#include <color_fragment>", "#include <color_fragment>" + SEA_COLOR)
+        .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.85, seaFoam);")
+        .replace("#include <normal_fragment_maps>", THREE.ShaderChunk.normal_fragment_maps.replace("vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;", "vec3 mapN = normalize(" + SEA_NORMAL + ");"));
+    },
+    [u],
+  );
   useEffect(
     () => () => {
       geo.dispose();
       ripple.dispose();
+      u.blank.dispose();
     },
-    [geo, ripple],
+    [geo, ripple, u],
   );
   useFrame(({ clock }) => {
+    const bg = scene.background;
+    if (bg instanceof THREE.Color) u.uSky.value.copy(bg);
+    const f = shore.current;
+    u.uShoreOn.value = f ? 1 : 0;
+    u.uShore.value = f ? f.tex : u.blank;
+    if (f) u.uShoreBox.value.set(f.box[0], f.box[1], f.box[2], f.box[3]);
     if (reducedMotion()) return;
     const t = clock.elapsedTime,
       pos = geo.attributes.position as THREE.BufferAttribute;
+    u.uTime.value = t;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i),
         z = pos.getZ(i);
@@ -182,7 +239,7 @@ function Ocean({ matRef }: { matRef: { current: THREE.MeshPhysicalMaterial | nul
   });
   return (
     <mesh geometry={geo} receiveShadow>
-      <meshPhysicalMaterial ref={matRef} color={AMB.dia.sea.caribe} roughness={0.34} metalness={0.06} clearcoat={0.6} clearcoatRoughness={0.42} envMapIntensity={1.15} normalMap={ripple} normalScale={rippleScale} />
+      <meshPhysicalMaterial ref={matRef} color={AMB.dia.sea.caribe} roughness={0.2} metalness={0.06} clearcoat={0.85} clearcoatRoughness={0.22} envMapIntensity={1.25} normalMap={ripple} normalScale={rippleScale} onBeforeCompile={compile} />
     </mesh>
   );
 }
@@ -293,6 +350,7 @@ export interface TravelCanvasProps {
 export default function TravelCanvas3D({ amb, pose, poseKey, autoRotate, active, sea = "caribe", snap = false, readyKey = 0, onReady, onSettle, children }: TravelCanvasProps) {
   const atm = useRef<Atmos>({ night: 0 });
   const seaMat = useRef<THREE.MeshPhysicalMaterial | null>(null);
+  const shore = useRef<ShoreField | null>(null);
   return (
     <Canvas shadows="soft" dpr={[1, 1.75]} frameloop={active ? "always" : "never"} camera={{ fov: 34, near: 0.5, far: 420, position: pose.pos }} gl={{ antialias: true, powerPreference: "high-performance" }}>
       <AtmosCtx.Provider value={atm}>
@@ -303,10 +361,10 @@ export default function TravelCanvas3D({ amb, pose, poseKey, autoRotate, active,
           <Lightformer form="rect" intensity={1.2} color="#FFF1DC" position={[-10, 3, 6]} rotation-y={Math.PI / 2} scale={[10, 5, 1]} />
           <Lightformer form="rect" intensity={0.8} color="#DCEBF0" position={[10, 3, -6]} rotation-y={-Math.PI / 2} scale={[10, 5, 1]} />
         </Environment>
-        <Ocean matRef={seaMat} />
+        <Ocean matRef={seaMat} shore={shore} />
         <ContactShadows position={[0, 0.1, 0]} scale={36} resolution={1024} blur={3} far={6} opacity={0.42} color="#1A232D" />
         <Suspense fallback={null}>
-          {children}
+          <ShoreCtx.Provider value={shore}>{children}</ShoreCtx.Provider>
           <Ready k={readyKey} onReady={onReady} />
         </Suspense>
         <Rig pose={pose} poseKey={poseKey} autoRotate={autoRotate} snap={snap} onSettle={onSettle} />

@@ -104,7 +104,7 @@ export function ConciergeView() {
     }
     if (lt) {
       const d = DEST[lt.destKey];
-      setMsgs([{ id: uid(), k: "a", text: `Hola ${first}, soy el concierge de Marketing VIP. Ganaste ${c.prize} en el aeropuerto y te interesa ${d.n}. ¿Para qué mes y cuántos viajan?` }]);
+      setMsgs([{ id: uid(), k: "a", text: `Hola ${first}, soy tu concierge de viajes. Ganaste ${c.prize} en el aeropuerto y te interesa ${d.n}. ¿Para qué mes y cuántos viajan?` }]);
       setChips([`${d.n} en marzo, 2 adultos`, `${d.n} en julio, 2 adultos y 2 niños`]);
     } else if (c.kind === "corporativo") {
       setMsgs([{ id: uid(), k: "a", text: `Hola, equipo de ${c.name}. ¿Preparamos el próximo incentivo?` }]);
@@ -142,7 +142,7 @@ export function ConciergeView() {
       if (hitl.step === 0) requestBooking(true);
     } else if (cur && !hitl.done && !q.dest && (ans = advise(text, { r: cur, sel, extras }))) {
       // Petición sobre la propuesta abierta: reglas locales sobre el catálogo; con IA en vivo solo cambia la redacción.
-      const ai = aiOn && ans.kind === "card" ? await askClaude(`Eres el Concierge de Marketing VIP (Quito). Reescribe en español cálido, máximo 2 frases, sin listas ni markdown y sin cambiar ninguna cifra ni dato: «${ans.text}». El cliente escribió: «${text}»`) : null;
+      const ai = aiOn && ans.kind === "card" ? await askClaude(`Eres el Concierge de una agencia de viajes de Quito. Reescribe en español cálido, máximo 2 frases, sin listas ni markdown y sin cambiar ninguna cifra ni dato: «${ans.text}». El cliente escribió: «${text}»`) : null;
       final = (ai || ans.text).trim();
       if (ans.kind === "card") {
         add({ k: "a", text: final });
@@ -180,7 +180,7 @@ export function ConciergeView() {
       const tpl = `${first}, te armé ${r.d.n} en ${r.mes}: ${r.flights[s0.f].air} con ${r.hotels[s0.h].n}, ${fmt(t0)} en total${r.max ? (t0 <= r.max ? ", dentro de tu presupuesto" : ", un poco sobre tu presupuesto; puedo ajustar el hotel") : ""}. ¿Te reservo con el 30% o prefieres que bloquee la tarifa 24 horas?`;
       const ai = aiOn
         ? await askClaude(
-            `Eres el Concierge VIP de Marketing VIP, agencia ecuatoriana de viajes premium (Quito). Escribe UNA respuesta de WhatsApp en español neutro y cálido, máximo 3 líneas, sin listas ni markdown, sin mencionar costos internos ni márgenes. Cliente: ${c.name}; preferencias: ${c.prefs}. Las opciones ya se ven en pantalla: recomienda la combinación y por qué, y termina preguntando si reserva con el 30% o bloquea la tarifa 24 horas. Datos: destino ${r.d.n}, mes ${r.mes}, vuelo ${r.flights[s0.f].air}, hotel ${r.hotels[s0.h].n}, total ${fmt(t0)}${r.max ? ", presupuesto " + fmt(r.max) : ""}. El cliente escribió: «${text}»`,
+            `Eres el Concierge de una agencia ecuatoriana de viajes premium (Quito). Escribe UNA respuesta de WhatsApp en español neutro y cálido, máximo 3 líneas, sin listas ni markdown, sin mencionar costos internos ni márgenes. Cliente: ${c.name}; preferencias: ${c.prefs}. Las opciones ya se ven en pantalla: recomienda la combinación y por qué, y termina preguntando si reserva con el 30% o bloquea la tarifa 24 horas. Datos: destino ${r.d.n}, mes ${r.mes}, vuelo ${r.flights[s0.f].air}, hotel ${r.hotels[s0.h].n}, total ${fmt(t0)}${r.max ? ", presupuesto " + fmt(r.max) : ""}. El cliente escribió: «${text}»`,
           )
         : null;
       final = (ai || tpl).trim();

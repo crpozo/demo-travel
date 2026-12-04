@@ -5,3 +5,5 @@ export const PICK = "#0F766E"; // turquesa oscuro: selecciones en la experiencia
 export const PICK_TINT = "#BFE3DC"; // turquesa claro para superficies seleccionadas en 3D
 export const SKY = "#EAF6FC"; // celeste suave: superficies destacadas
 export const SAND = "#F5EBDD"; // arena: apoyo cálido en portada
+export const ROUTE = "#B23A2B"; // rojo de bitácora: la ruta punteada del mapa de expedición (Operaciones)
+export const MAP_SEA = "#CFE1E8"; // mar del mapa de expedición

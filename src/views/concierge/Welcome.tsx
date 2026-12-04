@@ -48,7 +48,7 @@ export function Welcome({ c, greeting, starts, onStart }: Props) {
   return (
     <motion.section aria-label="Bienvenida" initial={false} exit={{ height: 0, opacity: 0, marginBottom: -12 }} transition={SPRING_SOFT} style={{ overflow: "hidden" }}>
       <div className="sf bd rounded-lg p-5">
-        <div className="lbl">Concierge IA · Marketing VIP</div>
+        <div className="lbl">Concierge IA</div>
         <h2 className="ed text-2xl mt-1">{c.kind === "corporativo" ? c.name : `Hola, ${first}`}</h2>
         <p className="text-sm mut mt-1" style={{ maxWidth: 620 }}>
           {cap(greeting.replace(/^hola[^,.!]*[,.!]\s*/i, ""))}

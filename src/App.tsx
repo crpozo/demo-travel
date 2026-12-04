@@ -157,7 +157,7 @@ export default function App() {
             {/* El Kiosco ocupa exactamente el alto visible: sin pie para que no haya scroll. */}
             {view !== "kiosco" && (
               <footer className="bt px-6 py-4 text-xs mut flex flex-wrap justify-between gap-2">
-                <span>{"Marketing VIP · Quito, Ecuador"}</span>
+                <span>{"Quito, Ecuador"}</span>
                 <span>{"Demostración con datos de ejemplo: nombres, precios y cifras son ilustrativos."}</span>
               </footer>
             )}

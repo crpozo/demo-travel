@@ -25,7 +25,7 @@ export interface CallLine {
 }
 
 export const CALL: CallLine[] = [
-  { w: "ag", t: "Marketing VIP, buenos días, le saluda Gabriela. ¿Con quién tengo el gusto?", chk: "saludo", s: 0 },
+  { w: "ag", t: "Agencia de viajes, buenos días, le saluda Gabriela. ¿Con quién tengo el gusto?", chk: "saludo", s: 0 },
   { w: "cl", t: "Buenos días, Roberto Jácome. Les escribí por el crucero por el Caribe.", fill: { Cliente: ["Roberto Jácome", 99], Interés: ["Crucero por el Caribe", 96] }, s: 0.1, tip: ["Cliente identificado", "Cotización MV-0426 abierta. Motivo: cumpleaños 60 de su esposa en octubre. Menciónalo."] },
   { w: "ag", t: "Claro, don Roberto, tengo su cotización. Es para el cumpleaños de su esposa en octubre, ¿verdad?", chk: "identidad", s: 0.2 },
   { w: "cl", t: "Exacto, cumple sesenta. Queremos algo especial, somos los dos.", fill: { Viajeros: ["2 adultos", 97], Fecha: ["Octubre 2027 · día por confirmar", 78], Ocasión: ["Cumpleaños 60 de su esposa", 93] }, s: 0.5, hl: "cumple sesenta" },

@@ -6,7 +6,8 @@ import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { reducedMotion } from "@/lib/format";
 import { GAL_STOPS, ISLANDS, type Island } from "@/views/explore3d/data";
-import { C, GlowMaterial, Hotspot, Matte, NightLight, Paint, extrudeUp, noise2, smooth } from "./kit";
+import { C, GlowMaterial, Hotspot, Matte, NightLight, Paint, extrudeUp, noise2, shoreField, smooth, useShore } from "./kit";
+import { GalapagosFauna, type Spot } from "./GalapagosFauna";
 import { GAL_ANCHORS, GAL_LEGS, gx, gz } from "./poses";
 
 type P2 = [number, number];
@@ -63,9 +64,46 @@ const WET = new THREE.Color("#CDBF9C"),
 /** Ruido fractal (3 octavas) en [0, 1]. */
 const fbm = (x: number, z: number): number => noise2(x, z) * 0.55 + noise2(x * 2.1 + 7, z * 2.1 + 3) * 0.3 + noise2(x * 4.3 + 1, z * 4.3 + 11) * 0.15;
 
+/** Contorno suavizado de cada isla y distancia máxima de su interior a la costa. */
+const POLYS: Record<string, P2[]> = Object.fromEntries(ISLANDS.map((isl) => [isl.n, chaikin(parsePath(isl.d), 2)]));
+const MAX_D: Record<string, number> = {};
+
+/** Altura del terreno a la distancia `s` de la costa (positiva en tierra): [altura, relieve 0–1]. */
+function terrain(isla: string, x: number, z: number, s: number): [number, number] {
+  if (s <= 0) return [Math.max(-0.55, s * 0.7), 0];
+  const u = Math.min(1, s / (MAX_D[isla] || 1)),
+    n = fbm(x * 1.3 + 3, z * 1.3 + 9),
+    // Quebradas radiales: crestas de lava que bajan desde la cumbre.
+    ridge = 1 - Math.abs(2 * noise2(x * 2.6 + 5, z * 2.6 + 2) - 1),
+    cone = Math.pow(u, 1.35),
+    caldera = u > 0.82 ? (u - 0.82) * 2.4 : 0,
+    f = Math.max(0, cone * (0.7 + 0.55 * n) + ridge * u * (1 - u) * 0.45 - caldera);
+  return [0.02 + smooth(0, 0.2, s) * 0.06 + f * (PEAK[isla] ?? 0.6), f];
+}
+
+/** Distancia con signo a la costa más cercana del archipiélago (positiva en tierra). */
+const landDist = (x: number, z: number): number => ISLANDS.reduce((m, isl) => Math.max(m, signedDist(x, z, POLYS[isl.n])), -Infinity);
+
+/** Punto de la isla hacia el rumbo `deg` (0 = este, 90 = sur), a `inset` de la orilla. */
+function findSpot(isla: string, deg: number, inset: number): Spot {
+  const poly = POLYS[isla],
+    a = (deg * Math.PI) / 180,
+    cx = poly.reduce((m, p) => m + p[0], 0) / poly.length,
+    cz = poly.reduce((m, p) => m + p[1], 0) / poly.length;
+  let x = cx,
+    z = cz,
+    s = signedDist(x, z, poly);
+  for (let r = 0.04; r < 8 && s > inset; r += 0.04) {
+    x = cx + Math.cos(a) * r;
+    z = cz + Math.sin(a) * r;
+    s = signedDist(x, z, poly);
+  }
+  return { p: [x, terrain(isla, x, z, s)[0], z], a };
+}
+
 /** Relieve de una isla: campo de alturas a partir de la distancia a la costa, con caldera y ruido. */
 function islandGeo(isl: Island): THREE.BufferGeometry {
-  const poly = chaikin(parsePath(isl.d), 2),
+  const poly = POLYS[isl.n],
     xs = poly.map((p) => p[0]),
     zs = poly.map((p) => p[1]),
     pad = 0.7,
@@ -86,27 +124,14 @@ function islandGeo(isl: Island): THREE.BufferGeometry {
     sd[i] = signedDist(pos.getX(i), pos.getZ(i), poly);
     if (sd[i] > maxD) maxD = sd[i];
   }
-  const peak = PEAK[isl.n] ?? 0.6,
-    col = new Float32Array(pos.count * 3),
+  MAX_D[isl.n] = maxD;
+  const col = new Float32Array(pos.count * 3),
     c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i),
       z = pos.getZ(i),
-      s = sd[i];
-    let y: number,
-      f = 0;
-    if (s <= 0) {
-      y = Math.max(-0.55, s * 0.7);
-    } else {
-      const u = Math.min(1, s / maxD),
-        n = fbm(x * 1.3 + 3, z * 1.3 + 9),
-        // Quebradas radiales: crestas de lava que bajan desde la cumbre.
-        ridge = 1 - Math.abs(2 * noise2(x * 2.6 + 5, z * 2.6 + 2) - 1),
-        cone = Math.pow(u, 1.35),
-        caldera = u > 0.82 ? (u - 0.82) * 2.4 : 0;
-      f = Math.max(0, cone * (0.7 + 0.55 * n) + ridge * u * (1 - u) * 0.45 - caldera);
-      y = 0.02 + smooth(0, 0.2, s) * 0.06 + f * peak;
-    }
+      s = sd[i],
+      [y, f] = terrain(isl.n, x, z, s);
     pos.setY(i, y);
     const v = (noise2(x * 6.5, z * 6.5) - 0.5) * 0.12;
     if (s <= 0.05) c.copy(WET);
@@ -208,6 +233,8 @@ export default function GalapagosScene3D({ day, jump, onArrive, follow }: Props)
   });
 
   const islands = useMemo(() => ISLANDS.map((isl) => ({ n: isl.n, geo: islandGeo(isl) })), []);
+  // La costa del archipiélago para el mar: bajío turquesa y espuma alrededor de cada isla.
+  useShore(useMemo(() => shoreField([-9.5, -6, 19, 12.5], landDist, 0.9, 224), []));
   const legs = useMemo(() => GAL_LEGS.map((pts) => new THREE.CatmullRomCurve3(pts.map(([x, y]) => new THREE.Vector3(gx(x), 0, gz(y))), false, "centripetal")), []);
   // La ruta se dibuja sobre el agua, por el mismo rumbo que sigue el yate.
   const routes = useMemo(
@@ -312,6 +339,7 @@ export default function GalapagosScene3D({ day, jump, onArrive, follow }: Props)
           <meshStandardMaterial vertexColors roughness={0.94} metalness={0} envMapIntensity={0.6} />
         </mesh>
       ))}
+      <GalapagosFauna spot={findSpot} />
       {routes.map((g, i) => (
         <mesh key={i} geometry={g}>
           <meshStandardMaterial color={i < day ? C.pick : "#FBFAF5"} roughness={0.5} emissive={i < day ? C.pick : "#FBFAF5"} emissiveIntensity={i < day ? 0.55 : 0.2} transparent opacity={i < day ? 1 : 0.7} />

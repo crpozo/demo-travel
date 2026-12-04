@@ -30,7 +30,7 @@ export function hydrate(s: AgencyState): AgencyState {
     if (!clients.some((c) => c.id === client.id)) clients = [...clients, client];
     trips = trips.some((t) => t.pnr === trip.pnr) ? trips.map((t) => (t.pnr === trip.pnr ? trip : t)) : [...trips, trip];
   });
-  return { ...s, clients, trips, requests: saved.map((x) => x.req) };
+  return { ...s, clients, trips, requests: [...s.requests.filter((r) => !saved.some((x) => x.req.pnr === r.pnr)), ...saved.map((x) => x.req)] };
 }
 
 /** Guarda (o reemplaza) la solicitud de un viaje. Una por viaje: reintentar no duplica. */

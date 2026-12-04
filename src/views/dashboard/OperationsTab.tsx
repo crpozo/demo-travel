@@ -8,7 +8,7 @@ import { DEST, ORDER, SEM, ST } from "@/data/seed";
 import { clientOf, route, sum, tMargin, tTotal } from "@/lib/agency";
 import { fmt, pct0, pct1 } from "@/lib/format";
 import { useAgency } from "@/store/useAgencyStore";
-import { Inbox } from "@/components/ui/icons";
+import { Inbox, Search, X } from "@/components/ui/icons";
 import { ImportDrawer } from "./operations/ImportDrawer";
 import { TripDrawer } from "./operations/TripDrawer";
 import { RequestsPanel } from "./operations/Requests";
@@ -42,6 +42,12 @@ const FILTERS: [Filter, string][] = [
   ["deposited", "Abonado"],
   ["ticketed", "Emitido"],
 ];
+/** Filas que se dibujan de una vez: con miles de reservas la lista crece por tramos. */
+const PAGE = 60;
+/** Cuenta compacta para el marcador: 1.240 reservas → «1,2k». */
+const compact = (n: number): string => (n < 1000 ? String(n) : (n / 1000).toFixed(n < 10000 ? 1 : 0).replace(".", ",").replace(",0", "") + "k");
+const norm = (t: string): string => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
 const SCOPES: [MapScope, string][] = [
   ["ajustar", "Ajustar"],
   ["americas", "Américas"],
@@ -55,6 +61,12 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
   const [fitN, setFitN] = useState(0);
   const [hover, setHoverS] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  /** Destino elegido en el mapa: la lista muestra solo sus reservas. */
+  const [dst, setDst] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const [cap, setCap] = useState(PAGE);
+  /** Destino bajo el cursor en el mapa. */
+  const [mapHover, setMapHover] = useState<string | null>(null);
   const rowRefs = useRef<Record<string, HTMLLIElement | null>>({});
   const setHover = useCallback((pnr: string | null, from?: HoverSource) => {
     setHoverS(pnr);
@@ -72,6 +84,8 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
   const closeImp = useCallback(() => setImp(false), []);
   const created = useCallback((pnr: string) => {
     setFlt("all");
+    setDst(null);
+    setQ("");
     setImp(false);
     setOpen(null);
     setFlash(pnr);
@@ -93,6 +107,8 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
     const r = s.requests.find((x) => x.folio === openReq.folio);
     if (r) {
       setFlt("all");
+      setDst(null);
+      setQ("");
       setImp(false);
       setFlash(null);
       setOpen(r.pnr);
@@ -100,34 +116,44 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
       setLit(r.folio);
     }
   }
-  const trips = [...s.trips].filter((t) => flt === "all" || t.status === flt || (flt === "quoted" && t.status === "held")).sort((a, b) => ORDER.indexOf(b.status) - ORDER.indexOf(a.status) || a.pnr.localeCompare(b.pnr));
-  const num: Record<string, number> = {};
-  trips.forEach((t, i) => {
-    num[t.pnr] = i + 1;
+  const needle = norm(q.trim());
+  // En el mapa: todas las reservas del estado y la búsqueda vigentes, agrupadas por destino.
+  const matched = s.trips.filter((t) => {
+    if (!(flt === "all" || t.status === flt || (flt === "quoted" && t.status === "held"))) return false;
+    if (!needle) return true;
+    const d = DEST[t.destKey];
+    return norm(`${t.pnr} ${clientOf(s, t.clientId)?.name || ""} ${d.n} ${d.c}`).includes(needle);
   });
+  const trips = matched.filter((t) => !dst || t.destKey === dst).sort((a, b) => ORDER.indexOf(b.status) - ORDER.indexOf(a.status) || a.pnr.localeCompare(b.pnr));
   const active = s.trips.filter((t) => t.status !== "lead"),
     sell = sum(active, tTotal),
     marg = sum(active, tMargin),
     tx = s.bankTransactions;
-  const seen: Record<string, number> = {};
-  const points: MapPoint[] = trips.map((t) => {
-    const d = DEST[t.destKey],
-      j = seen[t.destKey] || 0,
-      lead = t.status === "lead";
-    seen[t.destKey] = j + 1;
+  const groups = new Map<string, typeof matched>();
+  matched.forEach((t) => groups.set(t.destKey, [...(groups.get(t.destKey) || []), t]));
+  const points: MapPoint[] = [...groups].map(([k, g]) => {
+    const d = DEST[k];
+    // El aro del marcador toma el estado más frecuente del destino.
+    const top = ORDER.map((st) => [st, g.filter((t) => t.status === st).length] as const).reduce((m, x) => (x[1] > m[1] ? x : m))[0];
     return {
-      id: t.pnr,
+      id: k,
       lngLat: [d.lng, d.lat],
-      badge: String(num[t.pnr]),
-      label: j === 0 ? d.c : "",
-      side: CODE_SIDE[t.destKey] || "top",
-      color: lead ? "#6E6E64" : SEM[ST[t.status][1]],
-      dashed: lead,
-      offset: [-j * 19, j * 15],
-      ariaLabel: `${t.pnr} ${route(t)}`,
+      badge: compact(g.length),
+      label: d.c,
+      sub: fmt(sum(g, tTotal)),
+      side: CODE_SIDE[k] || "top",
+      color: top === "lead" ? "#6E6E64" : SEM[ST[top][1]],
+      weight: g.length,
+      ariaLabel: `${d.n}: ${g.length} ${g.length === 1 ? "reserva" : "reservas"}`,
     };
   });
-  const fitKey = scope + ":" + fitN + ":" + trips.map((t) => t.destKey).sort().join();
+  const destOf = (pnr: string | null): string | null => (pnr && s.trips.find((t) => t.pnr === pnr)?.destKey) || null;
+  const fitKey = scope + ":" + fitN + ":" + [...groups.keys()].sort().join();
+  /** Clic en un destino del mapa: filtra la lista (o la libera si ya estaba elegido). */
+  const pickDest = (k: string) => {
+    setDst((x) => (x === k ? null : k));
+    setCap(PAGE);
+  };
   const pick = (pnr: string) => {
     setImp(false);
     setFlash(null);
@@ -165,13 +191,35 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
               <span className="text-sm font-semibold whitespace-nowrap">
                 {"Viajes "}
                 {/* Mismo total del store que la cifra superior; con filtro se muestra "n de total". */}
-                <span className="tn mut font-normal">{flt === "all" ? s.trips.length : `${trips.length} de ${s.trips.length}`}</span>
+                <span className="tn mut font-normal">{trips.length === s.trips.length ? s.trips.length : `${trips.length} de ${s.trips.length}`}</span>
               </span>
               <Seg value={flt} onChange={setFlt} options={FILTERS} ariaLabel="Filtrar por estado" className="shrink-0" buttonStyle={{ padding: "4px 9px", fontSize: 12 }} />
+              <div className="flex items-center gap-2 w-full">
+                <div className="relative flex-1 min-w-0">
+                  <Search size={14} className="mut absolute" style={{ left: 10, top: "50%", transform: "translateY(-50%)" }} />
+                  <input
+                    className="inp"
+                    style={{ padding: "6px 10px 6px 30px", fontSize: 13 }}
+                    value={q}
+                    onChange={(e) => {
+                      setQ(e.target.value);
+                      setCap(PAGE);
+                    }}
+                    placeholder="Buscar viajero, expediente o destino"
+                    aria-label="Buscar viajes"
+                  />
+                </div>
+                {dst && (
+                  <button className="b2 bk shrink-0" style={{ padding: "5px 8px", fontSize: 12 }} onClick={() => setDst(null)} aria-label={`Quitar filtro de destino ${DEST[dst].n}`}>
+                    <span className="nm">{DEST[dst].c}</span>
+                    <X size={12} />
+                  </button>
+                )}
+              </div>
             </div>
             <ul className="stg flex-1 min-h-0 overflow-y-auto scr dv" onMouseLeave={() => setHoverS(null)}>
-              {trips.length === 0 && <li className="px-4 py-6 text-sm mut">Sin viajes en este estado.</li>}
-              {trips.map((t, ix) => {
+              {trips.length === 0 && <li className="px-4 py-6 text-sm mut">Sin viajes con estos filtros.</li>}
+              {trips.slice(0, cap).map((t, ix) => {
                 const c = clientOf(s, t.clientId),
                   tot = tTotal(t),
                   on = hover === t.pnr || open === t.pnr || flash === t.pnr;
@@ -189,18 +237,16 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
                     }}
                     tabIndex={0}
                     className={"px-4 py-3 cursor-pointer grid items-center gap-x-3 " + (on ? "sb" : "")}
+                    aria-label={`${t.pnr} ${route(t)}`}
                     style={
                       {
                         "--i": ix,
-                        gridTemplateColumns: "22px minmax(0,1fr) auto",
+                        gridTemplateColumns: "minmax(0,1fr) auto",
                         transition: "background-color .2s cubic-bezier(.22,1,.36,1), box-shadow .2s cubic-bezier(.22,1,.36,1)",
                         boxShadow: on ? "inset 2px 0 0 #14140F" : "none",
                       } as CSSVars
                     }
                   >
-                    <span className="flex items-center justify-center rounded-full text-xs font-bold tn" style={{ width: 22, height: 22, border: "1px solid #E5E7EB", background: on ? "#14140F" : "#FFFFFF", color: on ? "#FFFFFF" : "#14140F" }}>
-                      {num[t.pnr]}
-                    </span>
                     <div className="min-w-0">
                       <div className="flex items-baseline gap-2">
                         <span className="nm text-sm">{t.pnr}</span>
@@ -219,12 +265,20 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
                   </li>
                 );
               })}
+              {trips.length > cap && (
+                <li className="px-4 py-3">
+                  <button className="b2 w-full justify-center" onClick={() => setCap((c) => c + PAGE)}>
+                    {"Ver más · quedan "}
+                    <span className="tn">{trips.length - cap}</span>
+                  </button>
+                </li>
+              )}
             </ul>
           </div>
           <div className="relative split-r bl" style={{ minHeight: 360 }}>
             <MapBoundary>
               <Suspense fallback={<MapLoading />}>
-                <TravelMap3D points={points} activeId={open ?? flash} hoverId={hover} onHover={(id) => setHover(id, "map")} onPick={pick} fit={REGION[scope]} fitKey={fitKey} ariaLabel="Mapa de rutas desde Quito" />
+                <TravelMap3D expedition points={points} activeId={destOf(open ?? flash) ?? dst} hoverId={mapHover ?? destOf(hover)} onHover={setMapHover} onPick={pickDest} fit={REGION[scope]} fitKey={fitKey} ariaLabel="Mapa de reservas por destino desde Quito" />
               </Suspense>
             </MapBoundary>
             <div className="absolute flex gap-2" style={{ top: 12, right: 12 }}>

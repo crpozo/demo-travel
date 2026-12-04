@@ -1,6 +1,6 @@
 /* Piezas compartidas por las escenas 3D: ambiente, materiales que se encienden de noche,
    hotspots sobrios y utilidades de modelado procedural. */
-import { createContext, useContext, useLayoutEffect, useRef, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Html } from "@react-three/drei";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
@@ -13,6 +13,44 @@ export interface Atmos {
   night: number;
 }
 export const AtmosCtx = createContext<{ current: Atmos }>({ current: { night: 0 } });
+
+/** Costa de la escena para el mar: textura con la cercanía a tierra (1 en la orilla, 0 mar adentro)
+    y el rectángulo del mundo que cubre. El océano la usa para aclarar el bajío y dibujar la espuma. */
+export interface ShoreField {
+  tex: THREE.Texture;
+  /** x0, z0, ancho y fondo en coordenadas de escena. */
+  box: [number, number, number, number];
+}
+export const ShoreCtx = createContext<{ current: ShoreField | null }>({ current: null });
+
+/** Hornea la costa: `dist` es la distancia con signo a la orilla (positiva en tierra). */
+export function shoreField(box: [number, number, number, number], dist: (x: number, z: number) => number, reach = 1.5, N = 160): ShoreField {
+  const data = new Uint8Array(N * N * 4);
+  for (let j = 0; j < N; j++)
+    for (let i = 0; i < N; i++) {
+      const d = dist(box[0] + ((i + 0.5) / N) * box[2], box[1] + ((j + 0.5) / N) * box[3]),
+        v = Math.round(Math.max(0, Math.min(1, 1 + d / reach)) * 255),
+        o = (j * N + i) * 4;
+      data[o] = data[o + 1] = data[o + 2] = v;
+      data[o + 3] = 255;
+    }
+  const tex = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
+  tex.magFilter = tex.minFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return { tex, box };
+}
+
+/** Entrega la costa de la escena al océano mientras la escena está montada. `field` debe ser estable. */
+export function useShore(field: ShoreField) {
+  const ctx = useContext(ShoreCtx);
+  useEffect(() => {
+    ctx.current = field;
+    return () => {
+      if (ctx.current === field) ctx.current = null;
+      field.tex.dispose();
+    };
+  }, [ctx, field]);
+}
 
 /* ---------- paleta de maqueta ---------- */
 export const C = {

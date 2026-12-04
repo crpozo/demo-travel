@@ -25,7 +25,7 @@ export const PRESETS: Record<SceneKey, Record<PresetKey, CamPose>> = {
     top: { pos: [0.6, 25, 0.62], target: [0.6, 0, 0.6] },
   },
   resort: {
-    inicio: { pos: [-7.5, 8, 17], target: [0, 0.8, -1] },
+    inicio: { pos: [-8, 8.8, 19], target: [0.3, 0.6, 0.4] },
     iso: { pos: [13, 11, 13], target: [0, 0.8, -1] },
     top: { pos: [0.01, 25, -0.98], target: [0, 0.5, -1] },
   },

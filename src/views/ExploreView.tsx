@@ -87,6 +87,14 @@ export function ExploreView() {
       toTop();
     }
   };
+  /** «Ver todos los destinos» de la portada: resultados sin destino fijado. */
+  const openAll = () => {
+    setCmp([]);
+    set({ dest: null, tag: null, hint: null });
+    setText("");
+    setStage("resultados");
+    toTop();
+  };
   const submit = (t: string) => {
     run(t.trim() || QUICK[0]);
     if (stage === "inicio") {
@@ -176,7 +184,7 @@ export function ExploreView() {
     setCmpN((n) => n + 1);
     if (aiOn && chosen.length >= 2) {
       const t = await askClaude(
-        `Eres asesor de viajes de Marketing VIP (Quito). Compara en máximo 2 frases, en español cálido y concreto, sin listas ni markdown, estas opciones para un viajero que ${prof.why}: ${chosen
+        `Eres asesor de una agencia de viajes de Quito. Compara en máximo 2 frases, en español cálido y concreto, sin listas ni markdown, estas opciones para un viajero que ${prof.why}: ${chosen
           .map((o) => `${DEST[o.k].n} con ${o.hotel.n} (${o.hotel.perk}), ${fmt(o.pp)} por persona, cancelación gratis hasta ${o.par.cancel} días antes, ${o.flight.esc ? o.flight.esc + " escala" : "vuelo directo"}`)
           .join("; ")}. Di cuál recomiendas y por qué.`,
       );
@@ -222,7 +230,7 @@ export function ExploreView() {
   });
   const home = (
     <motion.div key="inicio" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.3, ease: "easeOut" } }} transition={{ duration: 0.26, ease: "easeOut" }} style={{ zIndex: 1 }}>
-      <Hero text={text} onText={setText} dest={heroDest} F={F} onSubmit={submit} onDest={openDest} />
+      <Hero text={text} onText={setText} dest={heroDest} F={F} onSubmit={submit} onDest={openDest} onAll={openAll} />
     </motion.div>
   );
   // La portada se funde sobre los resultados (y al revés): nunca queda el lienzo vacío entre ambas.

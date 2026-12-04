@@ -9,7 +9,7 @@ import { along, bearing, bezierSpline, greatCircle, length, lineSliceAlong, line
 import type { Feature, FeatureCollection, LineString } from "geojson";
 import { reducedMotion } from "@/lib/format";
 import { MapLoading, MapOff } from "./MapFallback";
-import { BRAND } from "@/lib/brand";
+import { BRAND, MAP_SEA, ROUTE, SAND } from "@/lib/brand";
 
 /** GeoJSON: siempre [lng, lat]. */
 export type LngLat = [lng: number, lat: number];
@@ -43,6 +43,8 @@ export interface MapPoint {
   side?: "left" | "right" | "top";
   /** Desplazamiento del marcador en px para separar puntos que comparten destino. */
   offset?: [x: number, y: number];
+  /** Reservas que agrupa el punto: agranda el marcador y engrosa su ruta. */
+  weight?: number;
   ariaLabel?: string;
 }
 
@@ -80,8 +82,28 @@ interface Props {
   /** El usuario tomó el control del mapa durante el recorrido. */
   onTourInterrupt?: () => void;
   onTourStop?: (step: number) => void;
+  /** Mapa de expedición: tierra en arena, rutas rojas punteadas que avanzan desde Quito. */
+  expedition?: boolean;
   ariaLabel: string;
 }
+
+/** Fases del punteado que avanza sobre la ruta (mapa de expedición). */
+const MARCH: number[][] = [
+  [0, 4, 3],
+  [0.5, 4, 2.5],
+  [1, 4, 2],
+  [1.5, 4, 1.5],
+  [2, 4, 1],
+  [2.5, 4, 0.5],
+  [3, 4, 0],
+  [0, 0.5, 3, 3.5],
+  [0, 1, 3, 3],
+  [0, 1.5, 3, 2.5],
+  [0, 2, 3, 2],
+  [0, 2.5, 3, 1.5],
+  [0, 3, 3, 1],
+  [0, 3.5, 3, 0.5],
+];
 
 const PLANE_SVG =
   '<svg width="22" height="22" viewBox="-7 -7 14 14" aria-hidden="true"><path d="M5.5 0 L-0.8 -1.1 L-2.8 -4.6 L-4 -4.6 L-2.6 -1.1 L-4.7 -0.9 L-5.5 -2.3 L-6.1 -2.3 L-5.6 0 L-6.1 2.3 L-5.5 2.3 L-4.7 0.9 L-2.6 1.1 L-4 4.6 L-2.8 4.6 L-0.8 1.1 Z" fill="#14140F" stroke="#FFFFFF" stroke-width=".5" stroke-linejoin="round"/></svg>';
@@ -102,7 +124,7 @@ function routes(points: MapPoint[], activeId: string | null, hoverId: string | n
       .map(
         (p): Feature<LineString> => ({
           type: "Feature",
-          properties: { id: p.id, color: p.id === hot ? BRAND : p.color || INK, dashed: !!p.dashed, on: p.id === hot, dim: !!hot && p.id !== hot },
+          properties: { id: p.id, color: p.id === hot ? BRAND : p.color || INK, dashed: !!p.dashed, on: p.id === hot, dim: !!hot && p.id !== hot, w: 1.5 + Math.min(3.2, Math.log2(Math.max(1, p.weight || 1)) * 0.55) },
           geometry: { type: "LineString", coordinates: arc(p.lngLat) },
         }),
       ),
@@ -141,7 +163,7 @@ async function pickStyle(): Promise<string> {
   return STYLE_FALLBACK;
 }
 
-export default function TravelMap3D({ points, activeId, hoverId = null, onPick, onHover, fit = null, fitKey = "", flyOnActive = true, tour = null, tourStep = null, tourPlaying = false, tourKey = 0, onTourArrive, onTourInterrupt, onTourStop, ariaLabel }: Props) {
+export default function TravelMap3D({ points, activeId, hoverId = null, onPick, onHover, fit = null, fitKey = "", flyOnActive = true, tour = null, tourStep = null, tourPlaying = false, tourKey = 0, onTourArrive, onTourInterrupt, onTourStop, expedition = false, ariaLabel }: Props) {
   const box = useRef<HTMLDivElement>(null);
   /** El mapa no pudo crearse (sin gráficos acelerados o sin estilo): se muestra el aviso. */
   const [failed, setFailed] = useState(false);
@@ -265,6 +287,8 @@ export default function TravelMap3D({ points, activeId, hoverId = null, onPick, 
       el.style.setProperty("--tm", p.color || INK);
       el.dataset.side = p.side || "right";
       el.dataset.badge = p.badge ? "1" : "0";
+      if (p.weight) el.style.setProperty("--tm-s", Math.round(22 + Math.min(16, Math.log10(Math.max(1, p.weight)) * 7 + (p.badge && p.badge.length > 2 ? 4 : 0))) + "px");
+      else el.style.removeProperty("--tm-s");
       el.setAttribute("aria-label", p.ariaLabel || [p.label, p.sub].filter(Boolean).join(", "));
       const html =
         `<span class="tm-dot">${p.badge ? esc(p.badge) : ""}</span>` +
@@ -443,6 +467,7 @@ export default function TravelMap3D({ points, activeId, hoverId = null, onPick, 
     const el = box.current;
     if (!el) return;
     let dead = false;
+    let march = 0;
     let ro: ResizeObserver | null = null;
 
     const create = async () => {
@@ -484,12 +509,34 @@ export default function TravelMap3D({ points, activeId, hoverId = null, onPick, 
         setDrawn(true);
         const { points: pts, activeId: a, hoverId: h } = live.current;
         m.addSource("tm-routes", { type: "geojson", data: routes(pts, a, h) });
-        const color = ["get", "color"] as unknown as string;
-        const width = ["case", ["get", "on"], 3.2, 1.7] as unknown as number;
-        const opacity = ["case", ["get", "dim"], 0.22, 0.95] as unknown as number;
+        if (expedition) {
+          // Papel de bitácora: tierra en arena y mar apagado, sin tocar rótulos ni fronteras del estilo.
+          el.classList.add("tm-exp");
+          try {
+            m.getStyle().layers.forEach((l) => {
+              if (l.type === "background") m.setPaintProperty(l.id, "background-color", SAND);
+              else if (l.type === "fill" && /water|ocean|sea/i.test(l.id)) m.setPaintProperty(l.id, "fill-color", MAP_SEA);
+              else if (l.type === "fill" && /land|park|wood|grass|sand|ice|glacier/i.test(l.id)) m.setPaintProperty(l.id, "fill-opacity", 0.25);
+            });
+          } catch {
+            /* el estilo no admite el cambio: el mapa sigue con su papel original */
+          }
+        }
+        const color = (expedition ? ROUTE : ["get", "color"]) as unknown as string;
+        const width = (expedition ? ["+", ["get", "w"], ["case", ["get", "on"], 1.6, 0]] : ["case", ["get", "on"], 3.2, 1.7]) as unknown as number;
+        const opacity = ["case", ["get", "dim"], expedition ? 0.4 : 0.22, 0.95] as unknown as number;
         m.addLayer({ id: "tm-routes-halo", type: "line", source: "tm-routes", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#FFFFFF", "line-width": 5, "line-opacity": ["case", ["get", "on"], 0.9, 0] as unknown as number } });
-        m.addLayer({ id: "tm-routes-solid", type: "line", source: "tm-routes", filter: ["!", ["get", "dashed"]], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": color, "line-width": width, "line-opacity": opacity } });
-        m.addLayer({ id: "tm-routes-dash", type: "line", source: "tm-routes", filter: ["get", "dashed"], layout: { "line-join": "round" }, paint: { "line-color": color, "line-width": width, "line-opacity": opacity, "line-dasharray": [1.4, 1.6] } });
+        m.addLayer({ id: "tm-routes-solid", type: "line", source: "tm-routes", filter: expedition ? ["==", ["get", "id"], ""] : ["!", ["get", "dashed"]], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": color, "line-width": width, "line-opacity": opacity } });
+        m.addLayer({ id: "tm-routes-dash", type: "line", source: "tm-routes", filter: expedition ? ["has", "id"] : ["get", "dashed"], layout: { "line-join": "round" }, paint: { "line-color": color, "line-width": width, "line-opacity": opacity, "line-dasharray": expedition ? MARCH[0] : [1.4, 1.6] } });
+        if (expedition && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          // La línea punteada avanza desde Quito hacia cada destino.
+          let n = 0;
+          march = window.setInterval(() => {
+            if (dead || !m.getLayer("tm-routes-dash")) return;
+            n = (n + 1) % MARCH.length;
+            m.setPaintProperty("tm-routes-dash", "line-dasharray", MARCH[n]);
+          }, 70);
+        }
         m.addSource("tm-tour", { type: "geojson", data: EMPTY });
         const ghost = (a: number, b: number) => ["case", ["get", "ghost"], a, b] as unknown as number;
         m.addLayer({ id: "tm-tour-air", type: "line", source: "tm-tour", filter: ["==", ["get", "kind"], "aire"], layout: { "line-join": "round" }, paint: { "line-color": SEA, "line-width": ghost(1.4, 3), "line-opacity": ghost(0.3, 1), "line-dasharray": [1.4, 1.6] } });
@@ -541,6 +588,7 @@ export default function TravelMap3D({ points, activeId, hoverId = null, onPick, 
     const pins = markers.current;
     return () => {
       dead = true;
+      window.clearInterval(march);
       ro?.disconnect();
       stopPlane();
       clearTour();

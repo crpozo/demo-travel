@@ -105,7 +105,7 @@ export function Topology() {
               })}
             </div>
             <div className="inkbg rounded-md px-5 py-3 flex flex-wrap items-center justify-between gap-3">
-              <span className="text-sm font-semibold">ERP Marketing VIP</span>
+              <span className="text-sm font-semibold">ERP de la agencia</span>
               <span className="text-xs" style={{ opacity: 0.75 }}>
                 <span className="tn">{s.clients.length}</span>
                 {" clientes · "}

@@ -18,6 +18,8 @@ const paxTxt = (r: BookingRequest): string => `${r.ad} ${r.ad === 1 ? "adulto" :
 export function RequestsPanel({ onOpen }: { onOpen: (pnr: string) => void }) {
   const { state: s } = useAgency();
   const rows = [...s.requests].sort((a, b) => b.at.localeCompare(a.at));
+  // Sin solicitudes no se muestra el bloque: Operaciones empieza directo en los expedientes.
+  if (!rows.length) return null;
   return (
     <section data-tour="solicitudes" className="sf bd rounded-lg overflow-hidden mb-6" aria-label="Solicitudes de reserva">
       <div className="px-4 py-3 bb flex items-center justify-between gap-3">
@@ -28,7 +30,6 @@ export function RequestsPanel({ onOpen }: { onOpen: (pnr: string) => void }) {
         <span className="text-xs mut">Enviadas desde el Portal Viajero</span>
       </div>
       <ul className="dv">
-        {rows.length === 0 && <li className="px-4 py-3 text-sm mut">Sin solicitudes por revisar. Aparecen aquí cuando un viajero toca «Solicitar reserva».</li>}
         {rows.map((r) => (
           <li key={r.folio}>
             <button className="w-full px-4 py-2.5 text-sm text-left flex flex-wrap items-center gap-x-4 gap-y-1 hv" onClick={() => onOpen(r.pnr)}>

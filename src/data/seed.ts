@@ -1,5 +1,5 @@
 /* Datos semilla de Marketing VIP (Quito, Ecuador). Nombres, precios y cifras son ilustrativos. */
-import type { AgencyState, AgentId, ApprovalState, AuditEntry, AuditKind, BankTransaction, Client, DashboardTabId, Destination, FloorAgent, RateParity, Seller, SemKey, Trip, TripStatusKey } from "@/types/agency";
+import type { AgencyState, AgentId, BookingRequest, ApprovalState, AuditEntry, AuditKind, BankTransaction, Client, DashboardTabId, Destination, FloorAgent, RateParity, Seller, SemKey, Trip, TripStatusKey } from "@/types/agency";
 import { li } from "@/lib/lineItems";
 import { uid } from "@/lib/format";
 
@@ -44,6 +44,15 @@ const TRIPS0: Trip[] = [
     { pnr: "MV-0438", clientId: "sofia", origin: "UIO", destKey: "galapagos", status: "quoted", departs: "2027-03-20", pax: 2, seller: "gabriela", lineItems: [li("vuelo", "UIO → GPS · 2 pax", "LATAM", 980, 1120), li("crucero", "Yate Anahí · 5 noches, cabina doble", "Yate Anahí", 6200, 7100, "undercut"), li("tasa", "Ingreso al Parque Nacional y TCT", "Parque Nacional Galápagos", 480, 480), li("seguro", "Seguro de viaje", "Assist Card", 96, 150)] },
     { pnr: "MV-0442", clientId: "santiago", origin: "UIO", destKey: "cancun", status: "lead", departs: null, pax: 2, seller: "esteban", lineItems: [] },
 ];
+/** Solicitudes de ejemplo que ya esperan revisión al abrir el Panel Agencia. */
+const seedRequest = (pnr: string, at: string, r: Pick<BookingRequest, "mes" | "noches" | "stay" | "flight" | "extras" | "max" | "decision">): BookingRequest => {
+  const t = TRIPS0.find((x) => x.pnr === pnr) ?? TRIPS0[0];
+  return { folio: "SR-" + pnr.slice(3), pnr, clientId: t.clientId, at, destKey: t.destKey, ad: t.pax, ni: 0, total: t.lineItems.reduce((a, l) => a + l.sellPrice, 0), status: "pendiente", ...r };
+};
+const REQUESTS0: BookingRequest[] = [
+  seedRequest("MV-0426", "2026-12-03T16:42:00", { mes: "Octubre", noches: 8, stay: "Royal Caribbean · suite con balcón", flight: "Avianca · 1 escala", extras: ["Cobertura médica ampliada"], max: null, decision: "Eligió la suite con balcón en la cubierta 9" }),
+  seedRequest("MV-0438", "2026-12-02T10:15:00", { mes: "Marzo", noches: 5, stay: "Yate Anahí · cabina doble", flight: "LATAM · directo", extras: ["Ingreso al Parque Nacional y TCT"], max: 9500, decision: "Confirmó el yate de expedición de 5 noches" }),
+];
 const TX0: BankTransaction[] = [
     { id: "t1", date: "26 nov", bank: "Banco Pichincha", ref: "TRF 88199340", payer: "GUERRERO SOFIA", amount: 2034, status: "auto", conf: 99, pnr: "MV-0401", why: "30% exacto de la reserva", sriStatus: "facturado" },
     { id: "t2", date: "28 nov", bank: "Banco Pichincha", ref: "TRF 88213407", payer: "GUERRERO SOFIA", amount: 4746, status: "auto", conf: 99, pnr: "MV-0401", why: "Saldo total; MV-0401 en el concepto", sriStatus: "facturado" },
@@ -75,7 +84,7 @@ const AUDIT_ROWS: [ts: string, agent: AgentId, type: AuditKind, hitl: ApprovalSt
 ];
 const AUDIT0: AuditEntry[] = AUDIT_ROWS.map((a) => ({ id: "a" + uid(), ts: a[0], agent: a[1], type: a[2], hitl: a[3], summary: a[4], clientId: a[5] || null }));
 
-export const INITIAL: AgencyState = { treasury: { opening: 18500 }, clients: CLIENTS0, trips: TRIPS0, bankTransactions: TX0, auditLog: AUDIT0, sellers: SELLERS0, floor: FLOOR0, stats: { personas: 148, juegos: 3 }, kioskSales: [{ id: "ks0", ts: "09:42", clientId: "santiago", name: "Santiago R.", item: "Pase Sala VIP", amount: 45, via: "pantalla", code: "VIP-7Q2K" }], requests: [], ui: { focus: "sofia", exp: null } };
+export const INITIAL: AgencyState = { treasury: { opening: 18500 }, clients: CLIENTS0, trips: TRIPS0, bankTransactions: TX0, auditLog: AUDIT0, sellers: SELLERS0, floor: FLOOR0, stats: { personas: 148, juegos: 3 }, kioskSales: [{ id: "ks0", ts: "09:42", clientId: "santiago", name: "Santiago R.", item: "Pase Sala VIP", amount: 45, via: "pantalla", code: "VIP-7Q2K" }], requests: REQUESTS0, ui: { focus: "sofia", exp: null } };
 
 /* ---------- actividad de agentes ---------- */
 export const AGENT_NAME: Record<AgentId, string> = { "erp-core": "ERP", "web-buscador": "Buscador web", "kiosco-uio": "Kiosco UIO", callcenter: "Call Center", bancos: "Bancos", rewards: "Comisiones", concierge: "Concierge" };

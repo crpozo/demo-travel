@@ -59,7 +59,7 @@ export function Rail() {
   const hush = (id: string) => ({ "data-tip": quiet === id ? "off" : undefined, onMouseLeave: () => setQuiet((q) => (q === id ? null : q)), onBlur: () => setQuiet((q) => (q === id ? null : q)) });
   return (
     <nav aria-label={mode === "cliente" ? "Portal Viajero" : "Panel Agencia"} className="sf br flex flex-col items-center py-2 gap-1 shrink-0 z-20" style={{ width: 68 }}>
-      <div className="mono-mv text-lg flex items-center justify-center mb-2" style={{ height: 40 }} aria-label="Marketing VIP">
+      <div className="mono-mv text-lg flex items-center justify-center mb-2" style={{ height: 40 }} aria-label="Agencia de viajes">
         MV
       </div>
       {NAV[mode].map((v) => {
