@@ -24,6 +24,15 @@ import type { ApprovalFlow, Audience, BookingMode, ChatMessage, ChatMessageInput
 const SEL0: Selection = { f: 2, h: 1 };
 /** Sugerencias sobre una propuesta abierta. */
 const helpChips = (dest: string): string[] => (dest === "crucero" ? [...HELP_CHIPS, "Quiero reservar"] : ["Baja el total", "Mi máximo es $4.000", "¿Qué incluyen los traslados?", "Quiero reservar"]);
+/** Preguntas con las que el viajero va pidiendo cada parte de su propuesta. */
+type Part = "vuelo" | "estancia" | "total";
+const PART_Q = (dest: string): [Part, string][] => [
+  ["vuelo", "¿Qué vuelos hay?"],
+  ["estancia", dest === "crucero" ? "¿Qué cabinas hay?" : "¿Qué hoteles hay?"],
+  ["total", "¿Cuánto cuesta en total?"],
+];
+const partOf = (t: string): Part | null =>
+  /(qu[eé]|ver|mu[eé]stra\w*|opciones de|cu[aá]les).{0,14}(vuelo|horario|aerol)/i.test(t) ? "vuelo" : /(qu[eé]|ver|mu[eé]stra\w*|opciones de|cu[aá]les).{0,14}(hotel|cabina|alojamiento|habitaci)/i.test(t) ? "estancia" : /cu[aá]nto (cuesta|sale|es|ser[ií]a)|ver (el )?total|precio total|desglose|resumen|propuesta completa/i.test(t) ? "total" : null;
 const HITL0: ApprovalFlow = { step: 0, mode: "deposit", done: null };
 
 export function ConciergeView() {
@@ -39,6 +48,9 @@ export function ConciergeView() {
   const [input, setInput] = useState("");
   const [chips, setChips] = useState<string[]>([]);
   const [rk, setRk] = useState(0);
+  /** Partes de la propuesta que el viajero ya pidió ver. */
+  const [shown, setShown] = useState<Part[]>([]);
+  const chipsFor = (dest: string, seen: Part[]): string[] => [...PART_Q(dest).filter(([p]) => !seen.includes(p)).map(([, q]) => q), ...(seen.length ? helpChips(dest) : ["Quiero reservar"])];
   // La audiencia la fija la experiencia: Portal Viajero = vista cliente; Panel Agencia = vista asesor.
   const aud: Audience = useAgencyStore((st) => st.mode) === "agencia" ? "asesor" : "cliente";
   const seedRef = useRef<number | null>(null);
@@ -82,6 +94,7 @@ export function ConciergeView() {
     setExtras([]);
     setBudget(null);
     setDecision("");
+    setShown([]);
     sent.current = null;
     const sd = s.ui.seed;
     if (sd && sd.clientId === c.id && seedRef.current !== sd.id) {
@@ -93,13 +106,24 @@ export function ConciergeView() {
       setPnr(sd.pnr);
       setExtras(sd.extras || []);
       setDecision(`Aceptó la configuración de ${sd.via === "3d" ? "Explorar en 3D" : "Explorar y Cotizar"}`);
-      setMsgs([
-        { id: uid(), k: "sys", text: `Viene de ${sd.via === "3d" ? "Explorar en 3D" : "Explorar y Cotizar"}: ${r.d.n} · ${r.mes} · ${r.ad + r.ni} viajeros` },
-        { id: uid(), k: "a", text: `Hola${c.kind === "web" ? "" : " " + first}, te preparé ${r.d.n} en ${r.mes.toLowerCase()} con ${r.hotels[s0.h].n}. Puedes cambiar el vuelo o ${sd.destKey === "crucero" ? "la cabina" : "el hotel"} aquí mismo y reservar con el 30%.` },
-        { id: uid(), k: "opts", trip: r, pnr: sd.pnr },
-      ]);
+      const from = `Viene de ${sd.via === "3d" ? "Explorar en 3D" : "Explorar y Cotizar"}: ${r.d.n} · ${r.mes} · ${r.ad + r.ni} viajeros`;
+      const stay = sd.destKey === "crucero" ? "la cabina" : "el hotel";
+      if (aud === "cliente") {
+        // El viajero va preguntando: cada parte de la propuesta aparece como respuesta, no de golpe.
+        setMsgs([
+          { id: uid(), k: "sys", text: from },
+          { id: uid(), k: "a", text: `Hola${c.kind === "web" ? "" : " " + first}, ya tengo tu viaje a ${r.d.n} en ${r.mes.toLowerCase()}. Pregúntame lo que quieras ver: los vuelos, ${stay}, el total o qué incluye. Te lo voy mostrando paso a paso.` },
+        ]);
+        setChips(chipsFor(sd.destKey, []));
+      } else {
+        setMsgs([
+          { id: uid(), k: "sys", text: from },
+          { id: uid(), k: "a", text: `Hola${c.kind === "web" ? "" : " " + first}, te preparé ${r.d.n} en ${r.mes.toLowerCase()} con ${r.hotels[s0.h].n}. Puedes cambiar el vuelo o ${stay} aquí mismo y reservar con el 30%.` },
+          { id: uid(), k: "opts", trip: r, pnr: sd.pnr },
+        ]);
+        setChips(helpChips(sd.destKey));
+      }
       if (sd.destKey === "crucero") dispatch({ type: "UI", ui: { cabin: { h: sd.h, n: uid() } } });
-      setChips(helpChips(sd.destKey));
       return;
     }
     if (lt) {
@@ -137,6 +161,30 @@ export function ConciergeView() {
     if (b) setBudget(b);
     let final: string;
     let ans: Answer | null;
+    const part = cur && pnr && !hitl.done && !q.dest && aud === "cliente" ? partOf(text) : null;
+    if (cur && pnr && part) {
+      // El viajero pide una parte de su propuesta: la IA «busca» y responde con esa tarjeta.
+      await sleep(900);
+      const seen = shown.includes(part) ? shown : [...shown, part];
+      const f = cur.flights[sel.f],
+        h = cur.hotels[sel.h],
+        cruise = cur.key === "crucero",
+        stayName = cruise ? shortHotel(h.n).toLowerCase() : h.n;
+      add({
+        k: "a",
+        text:
+          part === "vuelo"
+            ? `Encontré ${cur.flights.length} vuelos desde Quito para ${cur.mes.toLowerCase()}. Te dejé marcado el de ${f.air} (${f.hora}); toca otro si prefieres.`
+            : part === "estancia"
+              ? `Estas son las ${cruise ? "cabinas" : "opciones de hotel"} para ${cur.noches} noches. Va marcada ${stayName}; al cambiarla se actualiza el total.`
+              : `Con ${f.air} y ${stayName}, tu viaje queda así. Si te parece bien, solicita la reserva y la agencia confirma precio y disponibilidad.`,
+      });
+      add({ k: "opts", trip: cur, pnr, part });
+      setShown(seen);
+      setChips(chipsFor(cur.key, seen));
+      setBusy(false);
+      return;
+    }
     if (cur && !hitl.done && /pagar|reserv|bloque|\bs[ií]\b|dale|listo/i.test(text) && !q.dest && !q.tag) {
       final = hitl.step === 0 ? "Perfecto. Pasé tu solicitud a la agencia: revisan precio y disponibilidad y te responden por WhatsApp." : "Tu solicitud ya está con la agencia; te aviso apenas la revisen.";
       if (hitl.step === 0) requestBooking(true);
@@ -147,7 +195,7 @@ export function ConciergeView() {
       if (ans.kind === "card") {
         add({ k: "a", text: final });
         add({ k: "adv", advice: ans.advice, trip: cur, simulated: !ai });
-        setChips(helpChips(cur.key));
+        setChips(chipsFor(cur.key, shown.length ? shown : ["total"]));
         setBusy(false);
         return;
       }
@@ -340,6 +388,7 @@ export function ConciergeView() {
             ) : m.k === "opts" ? (
               <QuoteOptions
                 key={m.id}
+                part={m.part}
                 r={m.trip}
                 id={m.pnr}
                 cur={cur}

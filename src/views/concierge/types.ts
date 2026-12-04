@@ -53,7 +53,7 @@ export type ChatMessageInput =
   | { k: "u"; text: string }
   | { k: "a"; text: string }
   | { k: "sys"; text: string }
-  | { k: "opts"; trip: SearchResult; pnr: string }
+  | { k: "opts"; trip: SearchResult; pnr: string; part?: "todo" | "vuelo" | "estancia" | "total" }
   /** Tarjeta de cambio sobre la propuesta `trip`. */
   | { k: "adv"; advice: Advice; trip: SearchResult; simulated: boolean }
   /** Confirmación de la solicitud de reserva enviada a la agencia. */

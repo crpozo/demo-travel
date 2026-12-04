@@ -19,6 +19,7 @@ import { EXKEYS, EXPLORE, PROFILES, QUICK, STYLES, explorePkg, minPkg, parseExpl
 import { ComparePanel } from "./explore/ComparePanel";
 import { Hero } from "./explore/Hero";
 import { ResultCard } from "./explore/ResultCard";
+import { TripDetail } from "./explore/TripDetail";
 import { go3D, useArmar } from "./explore/useArmar";
 import { cruiseTour } from "./explore/cruiseRoute";
 import { RouteLegend, RouteTour, TOUR_IDLE, type TourState } from "./explore/RouteTour";
@@ -46,6 +47,8 @@ export function ExploreView() {
   const [text, setText] = useState(QUICK[0]);
   const [F, setF] = useState<ExploreFilters>(() => parseExplore(QUICK[0], { ...PROFILES[0].f, mes: undefined, max: undefined }));
   const [sel, setSel] = useState<DestKey>("crucero");
+  /** Vuelo y cabina u hotel elegidos en el detalle del viaje (valen para ese destino). */
+  const [chosenOpt, setPick] = useState<{ k: DestKey; h?: number; f?: number } | null>(null);
   const [cmp, setCmp] = useState<string[]>([]);
   const [showCmp, setShowCmp] = useState(false);
   const [aiTxt, setAiTxt] = useState<string | null>(null);
@@ -65,11 +68,13 @@ export function ExploreView() {
   const set = (p: Partial<ExploreFilters>) => {
     setF((f) => ({ ...f, ...p }));
     setShowCmp(false);
+    if ("style" in p || "dest" in p) setPick(null);
   };
   const pickProfile = (id: string | null) => {
     const p = PROFILES.find((x) => x.id === id);
     if (!p) return;
     setPid(id);
+    setPick(null);
     dispatch({ type: "UI", ui: { profile: id } });
     setF((f) => ({ ...f, ...p.f, hint: null }));
     setCmp([]);
@@ -105,6 +110,7 @@ export function ExploreView() {
   const run = (t: string) => {
     const n = parseExplore(t, { ...F, mes: undefined, max: undefined });
     setText(t);
+    setPick(null);
     setF(n);
     if (n.dest) setSel(n.dest);
     setCmp([]);
@@ -116,8 +122,20 @@ export function ExploreView() {
   let opts = dest ? DEST[dest].hot.map((_, h) => explorePkg(dest, F, h)) : (keys.length ? keys : EXKEYS).map((k) => explorePkg(k, F));
   const hintHit = (o: ExplorePkg) => (F.hint && F.hint.test(o.hotel.n + " " + o.hotel.perk) ? 0 : 1);
   opts = opts.sort((a, b) => hintHit(a) - hintHit(b) || Number(a.over) - Number(b.over) || a.pp - b.pp);
-  const cur = explorePkg(sel, F),
+  /* Cruceros primero: es lo que más vende la agencia. Sin destino fijado, las cabinas del crucero
+     y el yate de Galápagos abren los resultados en su propio bloque. */
+  const cruises = dest ? [] : [...DEST.crucero.hot.map((_, h) => explorePkg("crucero", F, h)), explorePkg("galapagos", F, 2)];
+  if (!dest) opts = opts.filter((o) => !cruises.some((c) => c.id === o.id));
+  const all = [...cruises, ...opts];
+  const pk = chosenOpt && chosenOpt.k === sel ? chosenOpt : null;
+  const cur = explorePkg(sel, F, pk?.h, pk?.f),
     E = EXPLORE[sel];
+  const choose = (p: { h?: number; f?: number }) => setPick({ ...(pk ?? {}), k: sel, ...p });
+  const seeDetail = (o: ExplorePkg) => {
+    setSel(o.k);
+    setPick({ k: o.k, h: o.h });
+    setTimeout(() => document.getElementById("xdet")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+  };
   /** Opción más económica del destino: es el «desde» real, distinto de la opción que se está viendo. */
   const low = minPkg(sel, F);
   /** La ficha del crucero muestra el barco; las demás, la opción en consideración. */
@@ -176,7 +194,7 @@ export function ExploreView() {
   /** La foto de portada sigue al destino que se reconoce en el texto. */
   const heroDest = parseExplore(text, F).dest || "crucero";
   const toggle = (id: string) => setCmp((c) => (c.includes(id) ? c.filter((x) => x !== id) : c.length >= 3 ? c : [...c, id]));
-  const chosen = opts.filter((o) => cmp.includes(o.id));
+  const chosen = all.filter((o) => cmp.includes(o.id));
   const pax = F.ad + F.ni;
   const compare = async () => {
     setShowCmp(true);
@@ -220,6 +238,10 @@ export function ExploreView() {
         }`
       : null;
   const barOn = cmp.length > 0 && !showCmp;
+  const card = (o: ExplorePkg) => {
+    const on = cmp.includes(o.id);
+    return <ResultCard key={o.id} o={o} on={on} compareDisabled={!on && cmp.length >= 3} onToggle={() => toggle(o.id)} onDetail={() => seeDetail(o)} onArmar={() => armar(o, F, pid)} on3D={() => go3D(dispatch, go, o.k, F, o.k === "crucero" ? { cabin: { h: o.h, n: uid() } } : {})} />;
+  };
   const monthOptions = MESES.map((m) => {
     const M = m[0].toUpperCase() + m.slice(1);
     return (
@@ -448,22 +470,30 @@ export function ExploreView() {
             </AnimatePresence>
           </div>
         </div>
+        <TripDetail o={cur} onFlight={(f) => choose({ f })} onStay={(h) => choose({ h })} onArmar={() => armar(cur, F, pid)} on3D={open3D} />
         <section id="xres" aria-label="Resultados">
           <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
             <h2 className="ed text-xl">
-              {F.dest ? `Opciones en ${DEST[F.dest].n}` : "Opciones para tu viaje"} <span className="tn mut text-base font-normal">{opts.length}</span>
+              {F.dest ? `Opciones en ${DEST[F.dest].n}` : "Cruceros"} <span className="tn mut text-base font-normal">{F.dest ? opts.length : cruises.length}</span>
             </h2>
             <span className="text-xs mut">Marca 2 o 3 para compararlas</span>
           </div>
           {showCmp && chosen.length >= 2 && <ComparePanel key={"cmp" + cmpN} chosen={chosen} summary={aiTxt || tpl} cheapest={cheapest} mostSave={mostSave} flex={flex} fastest={fastest} fitFor={fitFor} onClose={() => setShowCmp(false)} />}
+          {cruises.length > 0 && (
+            <>
+              <Stagger key={"cr" + JSON.stringify([F.ad, F.ni, F.mes])} className="grid gap-3 xgrid">
+                {cruises.map(card)}
+              </Stagger>
+              <h2 className="ed text-xl mt-7 mb-3">
+                Hoteles y destinos <span className="tn mut text-base font-normal">{opts.length}</span>
+              </h2>
+            </>
+          )}
           <Stagger key={JSON.stringify([F.dest, F.tag, F.style, F.ad, F.ni, F.mes, !!F.hint])} className="grid gap-3 xgrid">
-            {opts.map((o) => {
-              const on = cmp.includes(o.id);
-              return <ResultCard key={o.id} o={o} on={on} compareDisabled={!on && cmp.length >= 3} onToggle={() => toggle(o.id)} onArmar={() => armar(o, F, pid)} on3D={() => go3D(dispatch, go, o.k, F, o.k === "crucero" ? { cabin: { h: o.h, n: uid() } } : {})} />;
-            })}
+            {opts.map(card)}
           </Stagger>
           <p className={"text-xs mut mt-3 " + (barOn ? "pb-24" : "")}>
-            {F.dest === "crucero" ? "Precios de ejemplo por persona con vuelo desde Quito, crucero y cabina, traslados y seguro." : opts.some((o) => o.k === "crucero") ? "Precios de ejemplo por persona con vuelo desde Quito, hotel o crucero, traslados y seguro." : "Precios de ejemplo por persona con vuelo desde Quito, hotel, traslados y seguro."}
+            {F.dest === "crucero" ? "Precios de ejemplo por persona con vuelo desde Quito, crucero y cabina, traslados y seguro." : all.some((o) => o.k === "crucero") ? "Precios de ejemplo por persona con vuelo desde Quito, hotel o crucero, traslados y seguro." : "Precios de ejemplo por persona con vuelo desde Quito, hotel, traslados y seguro."}
           </p>
         </section>
       </div>

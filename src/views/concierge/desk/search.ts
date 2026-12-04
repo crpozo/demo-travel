@@ -174,7 +174,7 @@ function hash(s: string): number {
 const DEPS = ["06:10", "08:45", "11:40", "12:20", "14:55", "18:30", "22:15"];
 const SRCS: Source[] = ["Tarifa directa", "GDS", "Portal público"];
 
-const TOURS: Record<string, [string, string, number][]> = {
+export const TOURS: Record<string, [string, string, number][]> = {
   cancun: [["Chichén Itzá y cenote al amanecer", "Día completo", 89], ["Isla Mujeres en catamarán", "6 h", 75], ["Xcaret con traslado", "Día completo", 139]],
   crucero: [["Excursión a las ruinas de Tulum (Cozumel)", "5 h", 95], ["Nado con mantarrayas en Gran Caimán", "3 h", 79], ["Paquete de bebidas y cena de especialidad", "Todo el viaje", 210]],
   galapagos: [["Bahía Tortuga y Estación Darwin", "Medio día", 60], ["Buceo de superficie en Pinzón", "Día completo", 160], ["Isla Bartolomé en lancha rápida", "Día completo", 220]],

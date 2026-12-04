@@ -107,12 +107,12 @@ export interface ExplorePkg {
   over: boolean;
 }
 
-export function explorePkg(k: DestKey, F: ExploreFilters, h?: number): ExplorePkg {
+export function explorePkg(k: DestKey, F: ExploreFilters, h?: number, f?: number): ExplorePkg {
   const E = EXPLORE[k],
     pax = F.ad + F.ni;
   const r = searchTrip({ dest: k, mes: F.mes || E.mes, ad: F.ad, ni: F.ni, noches: E.noches });
   const hi = h === undefined ? styleHotel(k, F.style, F.hint) : h,
-    fi = r.d.directo ? 1 : 2;
+    fi = f ?? (r.d.directo ? 1 : 2);
   const items = buildItems(r, { f: fi, h: hi }),
     tot = sum(items, (l) => l.sellPrice);
   const par = parityRow({ tot, h: r.hotels[hi] });

@@ -35,9 +35,15 @@ interface Props {
   onRequest: () => void;
   /** Pasos de aprobación del asesor para la propuesta vigente. */
   approval: ReactNode;
+  /** Parte que se muestra: el viajero la pide en la conversación (por defecto, la propuesta entera). */
+  part?: QuotePart;
 }
+export type QuotePart = "todo" | "vuelo" | "estancia" | "total";
 
-export function QuoteOptions({ r, id, cur, sel, extras, hitl, pnr, adv, client: c, onSelect, onRequest, approval }: Props) {
+export function QuoteOptions({ r, id, cur, sel, extras, hitl, pnr, adv, client: c, onSelect, onRequest, approval, part = "todo" }: Props) {
+  const showF = part === "todo" || part === "vuelo",
+    showH = part === "todo" || part === "estancia",
+    showT = part === "todo" || part === "total";
   const isCur = r === cur,
     live = isCur && !hitl.done,
     sl: Selection = isCur ? sel : { f: -1, h: -1 },
@@ -118,7 +124,7 @@ export function QuoteOptions({ r, id, cur, sel, extras, hitl, pnr, adv, client: 
         </div>
       ) : (
         <div className="px-5 pt-5 pb-3">
-          <div className="lbl">{c.kind === "web" ? "Tu propuesta" : "Propuesta para " + c.name.split(" ")[0]}</div>
+          <div className="lbl">{part === "vuelo" ? "Vuelos desde Quito" : part === "estancia" ? (cruise ? "Cabinas disponibles" : "Hoteles disponibles") : part === "total" ? "Total de tu viaje" : c.kind === "web" ? "Tu propuesta" : "Propuesta para " + c.name.split(" ")[0]}</div>
           <div className="ed text-2xl mt-1">{r.d.n}</div>
           <div className="text-sm mut">
             {r.mes}
@@ -131,19 +137,31 @@ export function QuoteOptions({ r, id, cur, sel, extras, hitl, pnr, adv, client: 
         </div>
       )}
       <div className={adv ? "" : "px-2"}>
-        {!adv && <div className="px-3 pt-2 text-xs mut">Elige tu vuelo</div>}
-        <Stagger>
+        {showF && !adv && <div className="px-3 pt-2 text-xs mut">Elige tu vuelo</div>}
+        {showF && <Stagger>
           {r.flights.map((f, i) => (
             <StaggerItem key={"f" + i}>{row("f", i, f.air, `${f.tag} · ${f.hora} · ${f.esc ? f.esc + " escala" + (f.esc > 1 ? "s" : "") : "directo"} · ${durTxt(f.dur)}`, fItem(i))}</StaggerItem>
           ))}
-        </Stagger>
-        {!adv && <div className="px-3 pt-3 text-xs mut">{cruise ? "Elige tu cabina" : "Elige tu hotel"}</div>}
-        <Stagger>
+        </Stagger>}
+        {showH && !adv && <div className="px-3 pt-3 text-xs mut">{cruise ? "Elige tu cabina" : "Elige tu hotel"}</div>}
+        {showH && <Stagger>
           {r.hotels.map((h, i) => (
             <StaggerItem key={"h" + i}>{row("h", i, h.n, `${h.st} estrellas · ${h.perk}`, hItem(i))}</StaggerItem>
           ))}
-        </Stagger>
-        {isCur && extras.length > 0 && (
+        </Stagger>}
+        {showT && part === "total" && isCur && (
+          <div className="px-3 pb-2 text-sm flex flex-col gap-1">
+            <div className="flex justify-between gap-3">
+              <span className="mut">Vuelo</span>
+              <span>{r.flights[sel.f].air + " · " + r.flights[sel.f].hora}</span>
+            </div>
+            <div className="flex justify-between gap-3">
+              <span className="mut">{cruise ? "Cabina" : "Hotel"}</span>
+              <span>{r.hotels[sel.h].n}</span>
+            </div>
+          </div>
+        )}
+        {showT && isCur && extras.length > 0 && (
           <>
             <div className="px-3 pt-3 pb-1 text-xs mut bt">Mejoras elegidas en 3D</div>
             {extras.map((e) => (
@@ -156,15 +174,15 @@ export function QuoteOptions({ r, id, cur, sel, extras, hitl, pnr, adv, client: 
         )}
       </div>
       {/* Desglose explícito: las partidas suman exactamente el total. */}
-      <dl className="bt px-4 py-2.5 grid gap-1 text-sm" aria-label="Desglose del total">
+      {showT && <dl className="bt px-4 py-2.5 grid gap-1 text-sm" aria-label="Desglose del total">
         {breakdown.map(([l, v]) => (
           <div key={l} className="flex justify-between gap-3">
             <dt className="mut">{l}</dt>
             <dd className="tn">{fmt(v)}</dd>
           </div>
         ))}
-      </dl>
-      <div className="bt px-4 py-3 flex flex-wrap items-center gap-x-6 gap-y-2">
+      </dl>}
+      {showT && <div className="bt px-4 py-3 flex flex-wrap items-center gap-x-6 gap-y-2">
         {adv ? (
           <>
             <div>
@@ -211,9 +229,9 @@ export function QuoteOptions({ r, id, cur, sel, extras, hitl, pnr, adv, client: 
             </div>
           </>
         )}
-      </div>
-      {live && id === pnr && adv && approval}
-      {live && id === pnr && !adv && (
+      </div>}
+      {showT && live && id === pnr && adv && approval}
+      {showT && live && id === pnr && !adv && (
         <div className="bt px-4 py-3 flex flex-wrap items-center justify-between gap-3 sb">
           {hitl.step === 0 ? (
             <>

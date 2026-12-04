@@ -53,12 +53,14 @@ interface Props {
   /** Ya hay 3 marcadas y esta no es una de ellas. */
   compareDisabled: boolean;
   onToggle: () => void;
+  /** Abre el detalle del viaje con esta opción elegida. */
+  onDetail: () => void;
   onArmar: () => void;
   on3D: () => void;
 }
 
 /** Tarjeta de una opción de viaje en los resultados. */
-export function ResultCard({ o, on, compareDisabled, onToggle, onArmar, on3D }: Props) {
+export function ResultCard({ o, on, compareDisabled, onToggle, onDetail, onArmar, on3D }: Props) {
   const save = o.par.ota - o.par.mv;
   const sig = signal(o);
   const [open, setOpen] = useState(false);
@@ -143,7 +145,7 @@ export function ResultCard({ o, on, compareDisabled, onToggle, onArmar, on3D }: 
       </div>
       <div className="bt pt-2 -mb-1">
         <button className="w-full flex items-center justify-between gap-2 text-sm font-medium py-1 hv rounded" aria-expanded={open} onClick={() => setOpen((x) => !x)}>
-          {cruise ? "Preguntar sobre este crucero" : "Preguntar sobre esta propiedad"}
+          {cruise || /yate/i.test(o.hotel.n) ? "Preguntar sobre este crucero" : "Preguntar sobre esta propiedad"}
           <motion.span animate={{ rotate: open ? 180 : 0 }} transition={SPRING_SOFT} className="mut inline-flex">
             <ChevronDown size={15} />
           </motion.span>
@@ -170,9 +172,11 @@ export function ResultCard({ o, on, compareDisabled, onToggle, onArmar, on3D }: 
         </AnimatePresence>
       </div>
       <div className="flex flex-wrap gap-2">
-        <button className="b1 flex-1 justify-center" onClick={onArmar}>
+        <button className="b1 flex-1 justify-center" onClick={onDetail}>
+          Ver detalle y costos
+        </button>
+        <button className="b2" onClick={onArmar} aria-label="Armar con Concierge IA" title="Armar con Concierge IA">
           <MessageSquare size={14} />
-          Armar con Concierge IA
         </button>
         {EXPLORE[o.k].scene && (
           <button className="b2" onClick={on3D}>
