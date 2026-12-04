@@ -41,7 +41,7 @@ Una sola app y un solo store de Zustand, con dos modos separados. El selector gl
 **Portal Viajero (cliente, portada por defecto)**: el rail tiene 4 ítems.
 1. `Explorar y Cotizar` — portada editorial «Describe tu viaje» y, tras buscar, mapa de booking, opciones y "Comparar con IA". Los viajeros elegidos viajan a `Explorar en 3D` (`ui.pax`) y a Concierge IA (`ui.seed`).
 2. `Explorar en 3D` — Crucero Caribe, Galápagos en Yate, Resort & Suite.
-3. `Concierge IA` — 100% vista cliente (sin botón "Vista asesor"), con Pase de Abordar y tarjeta "Tu día de viaje".
+3. `Concierge IA` — 100% vista cliente (sin botón "Vista asesor"), con Pase de Abordar y tarjeta "Tu día de viaje". Las peticiones sobre la propuesta abierta (bajar el total, comparar opciones, tope de presupuesto, qué incluye) se resuelven con reglas locales sobre el catálogo (`views/concierge/advisor.ts`) y se muestran como tarjetas con «Aplicar cambio»; al aplicar, la cabina del crucero viaja a `Explorar en 3D` (`ui.cabin`). Sin asistente en vivo la tarjeta indica «Asistencia simulada».
 4. `Kiosco Aeropuerto` — Tótem holográfico (cabina iluminada estilo Proto / HoloBox), 9:16 con Split-Flap: reconocimiento facial simulado (o cámara real opcional), asistente por voz (Web Speech API opcional) con 3 acciones rápidas de compra y QR a WhatsApp. A la derecha, estado del vuelo y "Tus compras en el tótem". **Debe caber 100% en el viewport sin scroll** (`h-[calc(100vh-48px)] overflow-hidden`; el tótem `h-full max-h-[680px] aspect-[9/16]`), verificado en 1280x720 y 1440x900.
 
 En el Portal Viajero no aparecen el Dashboard, la píldora "7 agentes activos", la Actividad de agentes, Ctrl K, PNRs internos, costos netos, márgenes ni jerga operativa.

@@ -47,9 +47,17 @@ export default function Explore3DView() {
     setSeenPax(paxSeed);
     if (paxSeed) setF({ ad: paxSeed.ad, ni: paxSeed.ni });
   }
+  // Cabina aplicada en Concierge IA: al volver a la maqueta se encuentra seleccionada.
+  const cabinSeed = s.ui.cabin;
+  const [seenCabin, setSeenCabin] = useState<typeof cabinSeed>(undefined);
   const [exploded, setExploded] = useState(false);
   const [deck, setDeck] = useState<DeckId>(9);
-  const [cabin, setCabin] = useState<CabinKey>("balcon");
+  const [cabin, setCabin] = useState<CabinKey>(() => CABINS.find((x) => x[2] === cabinSeed?.h)?.[0] ?? "balcon");
+  if (cabinSeed !== seenCabin) {
+    setSeenCabin(cabinSeed);
+    const k = CABINS.find((x) => x[2] === cabinSeed?.h)?.[0];
+    if (k && k !== cabin) setCabin(k);
+  }
   /** Último cambio de cabina, para mostrar qué cambia respecto de la selección anterior. */
   const [change, setChange] = useState<{ from: CabinKey; to: CabinKey } | null>(null);
   const [addons, setAddons] = useState<Addons>({});

@@ -202,6 +202,8 @@ export interface UiState {
   sceneDest?: DestKey | null;
   /** Viajeros que Explorar entrega a la vista 3D. */
   pax?: { ad: number; ni: number } | null;
+  /** Cabina del crucero elegida en Concierge IA (índice de categoría del catálogo); `n` cambia en cada elección. */
+  cabin?: { h: number; n: number } | null;
   /** Perfil elegido en "Explorar y Cotizar" (id de cliente o null = invitado). */
   profile?: string | null;
 }

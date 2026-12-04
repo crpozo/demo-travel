@@ -1,5 +1,6 @@
 /* Tipos del chat de Concierge IA. */
 import type { SearchResult } from "@/types/agency";
+import type { Advice } from "./advisor";
 
 export type Audience = "cliente" | "asesor";
 
@@ -53,6 +54,8 @@ export type ChatMessageInput =
   | { k: "a"; text: string }
   | { k: "sys"; text: string }
   | { k: "opts"; trip: SearchResult; pnr: string }
+  /** Tarjeta de cambio sobre la propuesta `trip`. */
+  | { k: "adv"; advice: Advice; trip: SearchResult; simulated: boolean }
   | ({ k: "ok" } & Receipt);
 
 export type ChatMessage = ChatMessageInput & { id: number };

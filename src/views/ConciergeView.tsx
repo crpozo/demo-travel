@@ -5,6 +5,8 @@ import { CornerDownLeft, Send } from "@/components/ui/icons";
 import { Status } from "@/components/ui/primitives";
 import { DEST } from "@/data/seed";
 import { buildItems, clientOf, isQuote, nextPnr, parseQuery, searchTrip, sellerName, sum, tripOf } from "@/lib/agency";
+import { AdviceCard } from "./concierge/AdviceCard";
+import { HELP_CHIPS, advise, isApplied, type Answer } from "./concierge/advisor";
 import { askClaude } from "@/lib/ai";
 import { MESES, fmt, pad, sleep, uid } from "@/lib/format";
 import { useAgency, useAgencyStore } from "@/store/useAgencyStore";
@@ -19,6 +21,8 @@ import { Welcome } from "./concierge/Welcome";
 import type { ApprovalFlow, Audience, BookingMode, ChatMessage, ChatMessageInput, Selection } from "./concierge/types";
 
 const SEL0: Selection = { f: 2, h: 1 };
+/** Sugerencias sobre una propuesta abierta. */
+const helpChips = (dest: string): string[] => (dest === "crucero" ? [...HELP_CHIPS, "Quiero reservar"] : ["Baja el total", "Mi máximo es $4.000", "¿Qué incluyen los traslados?", "Quiero reservar"]);
 const HITL0: ApprovalFlow = { step: 0, mode: "deposit", done: null };
 
 export function ConciergeView() {
@@ -47,6 +51,16 @@ export function ConciergeView() {
     setSelRaw(f);
     setHitl((h) => (h.step > 0 && !h.done ? { ...h, step: 0, reset: true } : h));
   };
+  /** Cambia la selección y la lleva al viaje compartido (panel de la agencia y maqueta 3D). */
+  const choose = (next: Selection, note?: string) => {
+    if (!cur || !pnr || hitl.done) return;
+    setSel(next);
+    const its = buildItems(cur, next).concat(extras),
+      mi2 = MESES.findIndex((m) => m.toLowerCase() === cur.mes.toLowerCase());
+    dispatch({ type: "QUOTE_UPSERT", pnr, clientId: c.id, destKey: cur.key, pax: cur.ad + cur.ni, departs: `2027-${pad(mi2 + 1)}-12`, items: its });
+    if (cur.key === "crucero") dispatch({ type: "UI", ui: { cabin: { h: next.h, n: uid() }, pax: { ad: cur.ad, ni: cur.ni }, scene: "crucero", sceneDest: "crucero" } });
+    if (note) add({ k: "sys", text: `${note} · nuevo total ${fmt(sum(its, (l) => l.sellPrice))}` });
+  };
   useEffect(() => {
     if (scRef.current) scRef.current.scrollTop = scRef.current.scrollHeight;
   }, [msgs, busy, hitl.step]);
@@ -73,7 +87,8 @@ export function ConciergeView() {
         { id: uid(), k: "a", text: `Hola${c.kind === "web" ? "" : " " + first}, te preparé ${r.d.n} en ${r.mes.toLowerCase()} con ${r.hotels[s0.h].n}. Puedes cambiar el vuelo o el hotel aquí mismo y reservar con el 30%.` },
         { id: uid(), k: "opts", trip: r, pnr: sd.pnr },
       ]);
-      setChips(["¿Qué incluyen los traslados?", "Quiero reservar"]);
+      if (sd.destKey === "crucero") dispatch({ type: "UI", ui: { cabin: { h: sd.h, n: uid() } } });
+      setChips(helpChips(sd.destKey));
       return;
     }
     if (lt) {
@@ -108,11 +123,26 @@ export function ConciergeView() {
     await sleep(350);
     const q = parseQuery(text);
     let final: string;
+    let ans: Answer | null;
     if (cur && !hitl.done && /pagar|reserv|bloque|\bs[ií]\b|dale|listo/i.test(text) && !q.dest && !q.tag) {
       final = hitl.step === 0 ? "Perfecto. Pasé tu solicitud al asesor: revisa la reserva y te llega un enlace de pago seguro." : "Tu asesor ya está revisando la reserva; te aviso apenas esté lista.";
       if (hitl.step === 0) requestBooking(true);
-    } else if (cur && /traslad|incluye/i.test(text) && !q.dest) final = `Incluye traslados aeropuerto–hotel de ida y vuelta, seguro de viaje y asistencia por WhatsApp durante todo el viaje.`;
-    else {
+    } else if (cur && !hitl.done && !q.dest && (ans = advise(text, { r: cur, sel, extras }))) {
+      // Petición sobre la propuesta abierta: reglas locales sobre el catálogo; con IA en vivo solo cambia la redacción.
+      const ai = aiOn && ans.kind === "card" ? await askClaude(`Eres el Concierge de Marketing VIP (Quito). Reescribe en español cálido, máximo 2 frases, sin listas ni markdown y sin cambiar ninguna cifra ni dato: «${ans.text}». El cliente escribió: «${text}»`) : null;
+      final = (ai || ans.text).trim();
+      if (ans.kind === "card") {
+        add({ k: "a", text: final });
+        add({ k: "adv", advice: ans.advice, trip: cur, simulated: !ai });
+        setChips(helpChips(cur.key));
+        setBusy(false);
+        return;
+      }
+      if (ans.chips) setChips(ans.chips);
+    } else if (cur && !hitl.done && !q.dest && !q.mes && !/playa|cultura|familia|rom[aá]ntic|ni[ñn]os|adult/i.test(text)) {
+      final = "Eso todavía no puedo resolverlo en esta demostración; si quieres, tu asesor te responde por WhatsApp. Sobre tu propuesta sí puedo bajar el total, comparar opciones, ajustarla a un tope o decirte qué incluye.";
+      setChips(helpChips(cur.key));
+    } else {
       if (!q.dest && leadTrip) q.dest = leadTrip.destKey;
       if (!q.dest && !q.tag) q.tag = "playa";
       q.exclude = c.history;
@@ -280,10 +310,12 @@ export function ConciergeView() {
                 pnr={pnr}
                 adv={adv}
                 client={c}
-                onSelect={(k, i) => setSel((x) => ({ ...x, [k]: i }))}
+                onSelect={(k, i) => choose({ ...sel, [k]: i })}
                 onRequest={() => requestBooking()}
                 approval={approval}
               />
+            ) : m.k === "adv" ? (
+              <AdviceCard key={m.id} advice={m.advice} simulated={m.simulated} live={m.trip === cur && !hitl.done} applied={m.trip === cur && isApplied(m.advice, sel)} onApply={() => m.advice.alt && m.advice.apply && choose(m.advice.apply, `Cambio aplicado: ${m.advice.alt.title}${m.advice.alt.sel.f !== m.advice.current.sel.f ? " con " + m.advice.alt.flight.split(" · ")[0] : ""}`)} />
             ) : (
               <BookingReceipt key={m.id} m={m} />
             ),
