@@ -308,7 +308,7 @@ export default function Explore3DView() {
     <div ref={setStage} data-shared="foto" className={"s3d amb-" + amb + (quiet ? " quiet" : "")} aria-label={`Maqueta 3D de ${SCENES[scene].n}. Arrastra para girar.`} role="application">
       <Suspense fallback={<div className="absolute inset-0 flex items-center justify-center text-sm mut">Preparando la maqueta 3D…</div>}>
         <TravelCanvas3D amb={amb} pose={shot.pose} poseKey={shot.n} snap={!!shot.snap} autoRotate={auto} active={active && onScreen} sea={scene === "crucero" ? "caribe" : "turquesa"} readyKey={intro ? intro.id : 0} onReady={setReady} onSettle={settled}>
-          {scene === "crucero" ? <CruiseScene3D deck={deck} cabin={cabin} addons={addons} exploded={exploded} pickDeck={pickDeck} pickCabin={pickCabin} /> : scene === "galapagos" ? <GalapagosScene3D day={day} jump={jump} onArrive={setArrived} /> : <ResortScene3D zone={zone} pickZone={pickZone} />}
+          {scene === "crucero" ? <CruiseScene3D deck={deck} cabin={cabin} addons={addons} exploded={exploded} pickDeck={pickDeck} pickCabin={pickCabin} /> : scene === "galapagos" ? <GalapagosScene3D day={day} jump={jump} onArrive={setArrived} follow={playing} /> : <ResortScene3D zone={zone} pickZone={pickZone} />}
         </TravelCanvas3D>
       </Suspense>
       <div className="absolute text-xs px-2 py-1 rounded hint3d" style={{ left: 12, bottom: 12, pointerEvents: "none" }}>

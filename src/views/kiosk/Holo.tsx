@@ -1,9 +1,36 @@
 /* Piezas visuales del tótem holográfico: cabina iluminada con la asistente, ecualizador de voz
-   y malla facial del escaneo. Todo es SVG/CSS, sin imágenes externas. */
-import type { ReactNode } from "react";
+   y malla facial del escaneo. La asistente es una fotografía de estudio de cuerpo entero (el fondo
+   blanco de la foto hace de interior iluminado); si no carga, queda la silueta en SVG. */
+import { useState, type ReactNode } from "react";
+import { PEXELS_CATALOG } from "@/services/pexels";
 
-/** Asistente de pie dentro de la cabina (silueta editorial en tinta). */
+/** Asistente de pie dentro de la cabina: foto real a tamaño natural, con la silueta de respaldo. */
 export function Assistant() {
+  const [st, setSt] = useState<"wait" | "ok" | "fail">("wait");
+  const ph = PEXELS_CATALOG.asistenteTotem;
+  return (
+    <>
+      {st !== "ok" && <Silhouette />}
+      {st !== "fail" && (
+        <img
+          src={ph.src}
+          alt={ph.alt}
+          className={"holo-photo" + (st === "ok" ? " on" : "")}
+          decoding="async"
+          draggable={false}
+          ref={(el) => {
+            if (el && el.complete && el.naturalWidth > 0) setSt((s) => (s === "wait" ? "ok" : s));
+          }}
+          onLoad={() => setSt("ok")}
+          onError={() => setSt("fail")}
+        />
+      )}
+    </>
+  );
+}
+
+/** Silueta editorial en tinta: se ve mientras llega la foto o si la foto falla. */
+function Silhouette() {
   return (
     <svg viewBox="0 0 120 220" className="holo-fig" aria-hidden="true" preserveAspectRatio="xMidYMax meet">
       <ellipse cx="60" cy="214" rx="34" ry="5" fill="rgba(20,20,15,.14)" />

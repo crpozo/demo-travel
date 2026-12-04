@@ -1,5 +1,5 @@
-/* Galápagos en yate: islas volcánicas en relieve, arcos elevados entre paradas
-   y un yate que navega de isla en isla llevando la cámara consigo. */
+/* Galápagos en yate: islas volcánicas en relieve, la ruta dibujada sobre el agua con una boya
+   en cada fondeadero y un yate que navega tramo a tramo hasta la parada elegida. */
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
@@ -7,7 +7,7 @@ import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { reducedMotion } from "@/lib/format";
 import { GAL_STOPS, ISLANDS, type Island } from "@/views/explore3d/data";
 import { C, GlowMaterial, Hotspot, Matte, NightLight, Paint, extrudeUp, noise2, smooth } from "./kit";
-import { GAL_ANCHORS, GAL_LEGS, gx, gz, type Vec3 } from "./poses";
+import { GAL_ANCHORS, GAL_LEGS, gx, gz } from "./poses";
 
 type P2 = [number, number];
 
@@ -128,10 +128,10 @@ const anchor = (i: number, y = 0): THREE.Vector3 => new THREE.Vector3(gx(GAL_ANC
 
 /** Etiqueta de cada parada: [texto, altura del pin]. */
 const PINS: [string, number][] = [
-  ["1 · Baltra", 1.2],
-  ["2 · Bartolomé", 1.1],
-  ["3 · Santa Cruz", 1.5],
-  ["4 · Isabela", 1.9],
+  ["1 · Baltra", 0.95],
+  ["2 · Bartolomé", 0.8],
+  ["3 · Santa Cruz", 0.95],
+  ["4 · Isabela", 1.1],
 ];
 
 function Yacht() {
@@ -177,59 +177,97 @@ interface Props {
   jump: (i: number) => void;
   /** El yate llegó (o fue colocado) en la parada del día `i`. */
   onArrive: (i: number) => void;
+  /** La cámara acompaña al yate (recorrido en marcha). */
+  follow?: boolean;
 }
 
-export default function GalapagosScene3D({ day, jump, onArrive }: Props) {
+/** Paradas del circuito: el día 4 vuelve a la parada 0 (Baltra). */
+const STOPS = GAL_LEGS.length;
+const ROUTE_Y = 0.045;
+
+interface Sail {
+  /** Tramo de `GAL_LEGS` que se recorre. */
+  leg: number;
+  /** 1: en el sentido del itinerario; -1: de regreso por el mismo tramo. */
+  dir: 1 | -1;
+  t: number;
+  dur: number;
+}
+
+export default function GalapagosScene3D({ day, jump, onArrive, follow }: Props) {
   const controls = useThree((s) => s.controls) as OrbitControlsImpl | null;
   const camera = useThree((s) => s.camera);
   const yacht = useRef<THREE.Group>(null);
-  const nav = useRef({ at: -1, leg: -1, t: 0, dur: 3 });
+  // `node`: parada donde está el yate (o de la que zarpó); `goal`: día pedido; `sail`: tramo en curso.
+  const nav = useRef<{ node: number; goal: number; told: number; sail: Sail | null }>({ node: -1, goal: 0, told: -1, sail: null });
   const arriveRef = useRef(onArrive);
-  arriveRef.current = onArrive;
+  const followRef = useRef(!!follow);
+  useEffect(() => {
+    arriveRef.current = onArrive;
+    followRef.current = !!follow;
+  });
 
   const islands = useMemo(() => ISLANDS.map((isl) => ({ n: isl.n, geo: islandGeo(isl) })), []);
   const legs = useMemo(() => GAL_LEGS.map((pts) => new THREE.CatmullRomCurve3(pts.map(([x, y]) => new THREE.Vector3(gx(x), 0, gz(y))), false, "centripetal")), []);
-  const arcs = useMemo(
+  // La ruta se dibuja sobre el agua, por el mismo rumbo que sigue el yate.
+  const routes = useMemo(
     () =>
-      GAL_ANCHORS.slice(0, -1).map((_, i) => {
-        const a = anchor(i, 0.2),
-          b = anchor(i + 1, 0.2),
-          m = a.clone().lerp(b, 0.5);
-        m.y = 1.3 + a.distanceTo(b) * 0.2;
-        return new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, m, b), 48, 0.028, 8, false);
+      legs.map((c) => {
+        const g = new THREE.TubeGeometry(c, 96, 0.03, 8, false);
+        g.translate(0, ROUTE_Y, 0);
+        return g;
       }),
-    [],
+    [legs],
   );
   useEffect(
     () => () => {
       islands.forEach((i) => i.geo.dispose());
-      arcs.forEach((a) => a.dispose());
     },
-    [islands, arcs],
+    [islands],
   );
+  useEffect(() => () => routes.forEach((a) => a.dispose()), [routes]);
 
-  const place = (p: THREE.Vector3, tan?: THREE.Vector3) => {
+  const place = (p: THREE.Vector3, tan?: THREE.Vector3, back?: boolean) => {
     const y = yacht.current;
     if (!y) return;
     y.position.set(p.x, y.position.y, p.z);
-    if (tan) y.rotation.y = Math.atan2(-tan.z, tan.x);
+    if (tan) y.rotation.y = Math.atan2(back ? tan.z : -tan.z, back ? -tan.x : tan.x);
   };
 
-  // Cambio de día: navega si es la parada siguiente; si no, coloca el yate directamente.
+  /** Siguiente tramo hacia la parada pedida, por el lado más corto del circuito. */
+  const nextSail = (): Sail | null => {
+    const n = nav.current,
+      fwd = (((n.goal - n.node) % STOPS) + STOPS) % STOPS;
+    if (!fwd) return null;
+    const back = STOPS - fwd,
+      dir: 1 | -1 = fwd <= back ? 1 : -1,
+      leg = dir > 0 ? n.node : (n.node + STOPS - 1) % STOPS,
+      left = Math.min(fwd, back),
+      base = Math.max(2.4, Math.min(5.5, legs[leg].getLength() * 0.5));
+    return { leg, dir, t: 0, dur: left > 1 ? base * 0.55 : base };
+  };
+
+  // Cambio de día: el yate navega siempre, tramo a tramo, hasta la parada pedida.
   useEffect(() => {
     const n = nav.current;
-    if (n.at === day && n.leg < 0) return;
-    if (n.leg < 0 && n.at >= 0 && n.at === day - 1 && !reducedMotion()) {
-      n.leg = n.at;
-      n.t = 0;
-      n.dur = Math.max(2.4, Math.min(5.5, legs[n.leg].getLength() * 0.5));
+    n.goal = day;
+    if (n.node < 0 || reducedMotion()) {
+      // Primera colocación (o movimiento reducido): directo al fondeadero.
+      n.sail = null;
+      n.node = day % STOPS;
+      const out = legs[n.node];
+      place(out.getPointAt(0), out.getTangentAt(0.001));
+      n.told = day;
+      arriveRef.current(day);
       return;
     }
-    n.leg = -1;
-    n.at = day;
-    const leg = legs[Math.min(day, legs.length - 1)];
-    place(anchor(day), leg.getTangentAt(day >= legs.length ? 1 : 0));
-    arriveRef.current(day);
+    if (n.sail) return; // termina el tramo en curso y sigue hacia la nueva parada
+    n.sail = nextSail();
+    if (!n.sail && n.told !== day) {
+      n.told = day;
+      arriveRef.current(day);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [day, legs]);
 
   useFrame(({ clock }, dt) => {
@@ -240,25 +278,30 @@ export default function GalapagosScene3D({ day, jump, onArrive }: Props) {
       y.position.y = 0.05 + Math.sin(clock.elapsedTime * 1.3) * 0.015;
       y.rotation.z = Math.sin(clock.elapsedTime * 0.9) * 0.02;
     }
-    if (n.leg < 0) return;
-    n.t = Math.min(1, n.t + Math.min(dt, 0.1) / n.dur);
-    const e = n.t < 0.5 ? 2 * n.t * n.t : 1 - Math.pow(-2 * n.t + 2, 2) / 2,
-      curve = legs[n.leg],
-      p = curve.getPointAt(e),
+    const sl = n.sail;
+    if (!sl) return;
+    sl.t = Math.min(1, sl.t + Math.min(Math.max(dt, 0), 0.1) / sl.dur);
+    const e = sl.t < 0.5 ? 2 * sl.t * sl.t : 1 - Math.pow(-2 * sl.t + 2, 2) / 2,
+      u = sl.dir > 0 ? e : 1 - e,
+      curve = legs[sl.leg],
+      p = curve.getPointAt(u),
       dx = p.x - y.position.x,
       dz = p.z - y.position.z;
-    place(p, curve.getTangentAt(Math.min(0.999, Math.max(0.001, e))));
-    // La cámara acompaña al yate sin cambiar el ángulo elegido por el viajero.
-    if (controls) {
+    place(p, curve.getTangentAt(Math.min(0.999, Math.max(0.001, u))), sl.dir < 0);
+    // Con el recorrido en marcha, la cámara acompaña al yate sin cambiar el ángulo elegido.
+    if (controls && followRef.current) {
       controls.target.x += dx;
       controls.target.z += dz;
       camera.position.x += dx;
       camera.position.z += dz;
     }
-    if (n.t >= 1) {
-      n.at = n.leg + 1;
-      n.leg = -1;
-      arriveRef.current(n.at);
+    if (sl.t >= 1) {
+      n.node = (sl.dir > 0 ? sl.leg + 1 : sl.leg) % STOPS;
+      n.sail = nextSail();
+      if (!n.sail) {
+        n.told = n.goal;
+        arriveRef.current(n.goal);
+      }
     }
   });
 
@@ -269,23 +312,29 @@ export default function GalapagosScene3D({ day, jump, onArrive }: Props) {
           <meshStandardMaterial vertexColors roughness={0.94} metalness={0} envMapIntensity={0.6} />
         </mesh>
       ))}
-      {arcs.map((g, i) => (
+      {routes.map((g, i) => (
         <mesh key={i} geometry={g}>
-          <meshStandardMaterial color={i < day ? C.pick : "#FBFAF5"} roughness={0.5} emissive={i < day ? C.pick : "#FBFAF5"} emissiveIntensity={i < day ? 0.55 : 0.18} transparent opacity={i < day ? 1 : 0.8} />
-        </mesh>
-      ))}
-      {GAL_ANCHORS.slice(0, -1).map((_, i) => (
-        <mesh key={"a" + i} position={anchor(i, 0.14).toArray() as Vec3}>
-          <cylinderGeometry args={[0.11, 0.11, 0.05, 20]} />
-          <Paint color={i <= day || day === 4 ? C.pick : C.white} />
+          <meshStandardMaterial color={i < day ? C.pick : "#FBFAF5"} roughness={0.5} emissive={i < day ? C.pick : "#FBFAF5"} emissiveIntensity={i < day ? 0.55 : 0.2} transparent opacity={i < day ? 1 : 0.7} />
         </mesh>
       ))}
       {PINS.map(([label, h], i) => {
-        const a = anchor(i, h);
+        const a = anchor(i),
+          on = day === i || (i === 0 && day === 4);
         return (
-          <Hotspot key={i} position={[a.x, a.y, a.z]} on={day === i || (i === 0 && day === 4)} onPick={() => jump(i)} label={`Día ${i + 1}: ${GAL_STOPS[i].isla}`}>
-            {label}
-          </Hotspot>
+          <group key={i} position={[a.x, 0, a.z]}>
+            {/* Boya del fondeadero, sobre el agua, con el mástil que sostiene la etiqueta. */}
+            <mesh position={[0, 0.06, 0]} castShadow>
+              <cylinderGeometry args={[0.13, 0.15, 0.1, 24]} />
+              <Paint color={i <= day || day === 4 ? C.pick : C.white} />
+            </mesh>
+            <mesh position={[0, h / 2 + 0.05, 0]}>
+              <cylinderGeometry args={[0.012, 0.012, h - 0.1, 8]} />
+              <Matte color={C.charcoal} />
+            </mesh>
+            <Hotspot position={[0, h, 0]} on={on} onPick={() => jump(i)} label={`Día ${i + 1}: ${GAL_STOPS[i].isla}`}>
+              {label}
+            </Hotspot>
+          </group>
         );
       })}
       <group ref={yacht} position={[anchor(0).x, 0.05, anchor(0).z]}>

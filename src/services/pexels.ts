@@ -21,6 +21,7 @@ const P = (id: number, alt: string): Photo => ({ id, src: pexelsUrl(id), alt });
 /** Catálogo de respaldo por categoría (fotos revisadas una a una). */
 export const PEXELS_CATALOG = {
   cruceroCaribe: P(813011, "Crucero navegando en el Caribe"),
+  asistenteTotem: P(10532718, "Asistente de la agencia de pie, con camisa blanca y pantalón oscuro, sobre fondo blanco de estudio"),
   cabinaBalcon: P(2507007, "Cabina con balcón y vista al mar"),
   cubiertaMar: P(1001682, "Mar abierto desde la cubierta"),
   cancunResort: P(189296, "Piscina de resort frente al mar en Cancún"),
