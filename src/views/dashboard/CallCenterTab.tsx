@@ -7,11 +7,19 @@ import { clientOf, tMargin, tNet, tTotal, tripOf } from "@/lib/agency";
 import { useAgency } from "@/store/useAgencyStore";
 import { ArrowRight, Check, PanelRightClose, PanelRightOpen, Pause, Play, RotateCcw } from "@/components/ui/icons";
 import { Dot, KV, ParBadge, Section, Status, TripStatus, Waveform } from "@/components/ui/primitives";
+import { BackToCalls, CallSummary, CallsBoard, LIVE_ID } from "./callcenter/CallsBoard";
 import { CALL, CHK, CONF_MIN, FKEYS, PAOLA_CASE, SEC_AT, mmss, type CallLine, type ChkKey, type FieldFill, type FieldKey } from "./callcenter/script";
 
 type Confirmed = Partial<Record<FieldKey, boolean>>;
 
+/** Call Center: tablero de llamadas; al abrir una, su detalle. */
 export function CallCenterTab() {
+  const [open, setOpen] = useState<string | null>(null);
+  if (!open) return <CallsBoard onOpen={setOpen} />;
+  return open === LIVE_ID ? <LiveCall onBack={() => setOpen(null)} /> : <CallSummary id={open} onBack={() => setOpen(null)} />;
+}
+
+function LiveCall({ onBack }: { onBack: () => void }) {
   const { state: s, dispatch, toast } = useAgency();
   const [i, setI] = useState(0);
   const [play, setPlay] = useState(false);
@@ -98,6 +106,7 @@ export function CallCenterTab() {
   return (
     <div className="flex flex-col min-h-full">
       <div className="px-6 md:px-8 py-3 bb sf flex flex-wrap items-center gap-4">
+        <BackToCalls onBack={onBack} />
         <div className="flex-1" style={{ minWidth: 260 }}>
           <div className="flex flex-wrap items-center gap-2 text-xs mut">
             <span className="nm ink">MV-0426</span>

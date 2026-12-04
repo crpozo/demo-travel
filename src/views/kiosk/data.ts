@@ -77,12 +77,12 @@ export interface KioskService {
 export const SERVICES: KioskService[] = [
   { id: "sala", label: "Pase Sala VIP", item: "Pase Sala VIP", amount: 45, done: "Tu pase está activo: muestra este código en la Sala VIP del piso 2.", re: /sala|vip|lounge|esperar/i },
   { id: "ventana", label: "Cambiar a ventana", item: "Asiento ventana 7A", amount: 28, done: "Listo, ahora vas en la ventana 7A. Tu pase de abordar se actualizó.", re: /ventana|asiento|cambi/i },
-  { id: "taxi", label: "Taxi al hotel en Miami", item: "Traslado privado MIA → hotel", amount: 38, done: "Tu traslado está reservado: el conductor te espera con tu nombre en llegadas de Miami.", re: /taxi|traslado|transfer|conductor/i },
-  { id: "esim", label: "Datos móviles (eSIM)", item: "eSIM con datos en EE. UU. · 7 días", amount: 19, done: "Tu eSIM está lista: escanea el código y tendrás datos al aterrizar.", re: /esim|datos|internet|chip/i },
+  { id: "taxi", label: "Taxi al hotel", item: "Traslado privado MIA → hotel", amount: 38, done: "Tu traslado está reservado: el conductor te espera con tu nombre en llegadas de Miami.", re: /taxi|traslado|transfer|conductor/i },
+  { id: "esim", label: "Datos móviles", item: "eSIM con datos en EE. UU. · 7 días", amount: 19, done: "Tu eSIM está lista: escanea el código y tendrás datos al aterrizar.", re: /esim|datos|internet|chip/i },
   { id: "seguro", label: "Seguro de viaje", item: "Seguro de viaje · 8 días", amount: 32, done: "Tu seguro de viaje quedó activo para todo el recorrido.", re: /seguro|asistencia|m[eé]dic/i },
   { id: "equipaje", label: "Maleta adicional", item: "Maleta adicional de 23 kg", amount: 40, done: "Añadí una maleta de 23 kilos a tu reserva. Déjala en el mostrador de entrega rápida.", re: /maleta|equipaje/i },
-  { id: "tour", label: "Tour por los Everglades", item: "Tour por los Everglades · mañana 09:00", amount: 89, done: "Reservé tu tour por los Everglades para mañana a las nueve. Te recogen en el hotel.", re: /tour|excursi|everglades|paseo/i },
-  { id: "crucero", label: "Cotizar Crucero Caribe", item: "Cotización Crucero Caribe", amount: 0, dest: "crucero", done: "Un asesor te escribe por WhatsApp con 3 opciones de cabina antes de que aterrices.", re: /crucero|caribe|cotiz|barco/i },
+  { id: "tour", label: "Tour Everglades", item: "Tour por los Everglades · mañana 09:00", amount: 89, done: "Reservé tu tour por los Everglades para mañana a las nueve. Te recogen en el hotel.", re: /tour|excursi|everglades|paseo/i },
+  { id: "crucero", label: "Cotizar crucero", item: "Cotización Crucero Caribe", amount: 0, dest: "crucero", done: "Un asesor te escribe por WhatsApp con 3 opciones de cabina antes de que aterrices.", re: /crucero|caribe|cotiz|barco/i },
 ];
 
 /** Voz de la asistente: frases grabadas de antemano (archivos estáticos, sin claves en el sitio). */

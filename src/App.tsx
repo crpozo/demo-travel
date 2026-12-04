@@ -14,7 +14,7 @@ import { SharedFlight } from "@/components/ui/SharedFlight";
 import { ToastStack } from "@/components/ui/ToastStack";
 import { Topbar } from "@/components/ui/Topbar";
 import { FolderOpen, PanelRightClose, PanelRightOpen, Phone } from "@/components/ui/icons";
-import { ConciergeView } from "@/views/ConciergeView";
+import { AdvisorConcierge } from "@/views/concierge/desk/AdvisorConcierge";
 import { ExploreView } from "@/views/ExploreView";
 import { KioskView } from "@/views/KioskView";
 import { DashboardView } from "@/views/dashboard/DashboardView";
@@ -135,7 +135,7 @@ export default function App() {
         <Explore3DView />
       </Suspense>
     ),
-    concierge: <ConciergeView />,
+    concierge: <AdvisorConcierge />,
     kiosco: <KioskView />,
     dashboard: <DashboardView />,
   };

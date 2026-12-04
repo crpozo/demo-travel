@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Client, Seller, Trip, TripStatusKey } from "@/types/agency";
 import { COMM, DEST, SEM } from "@/data/seed";
+import { BRAND } from "@/lib/brand";
 import { fmt, pct1 } from "@/lib/format";
 import { balOf, clientOf, isQuote, paidOf, sum, tMargin, tTotal } from "@/lib/agency";
 import { useAgency } from "@/store/useAgencyStore";
@@ -24,6 +25,66 @@ interface Row extends Seller {
 }
 
 type CoachAction = [text: string, sub: string, amount: number, trip: Trip, client: Client];
+
+const kUsd = (v: number): string => "$" + Math.round(v / 1000) + " k";
+
+/** Ventas del mes de cada asesor frente a su meta: columnas con la meta marcada y el avance en %. */
+function SalesChart({ rows, selId, onPick }: { rows: Row[]; selId: string; onPick: (id: string) => void }) {
+  const list = [...rows].sort((a, b) => b.ventas - a.ventas),
+    top = Math.max(...list.map((r) => Math.max(r.ventas, r.meta))) * 1.08,
+    H = 168,
+    ticks = [0.25, 0.5, 0.75, 1].map((f) => Math.round((top * f) / 10000) * 10000);
+  return (
+    <section className="sf bd rounded-lg" aria-label="Ventas del mes por asesor">
+      <div className="px-4 py-3 bb flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-sm font-semibold">Ventas del mes por asesor</h2>
+        <div className="flex items-center gap-4 text-xs mut">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="rounded-xs" style={{ width: 10, height: 10, background: "#14140F" }} />
+            Ventas
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span style={{ width: 14, height: 0, borderTop: "2px solid #6E6E64" }} />
+            Meta
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="rounded-xs" style={{ width: 10, height: 10, background: SEM.ok }} />
+            Meta cumplida
+          </span>
+        </div>
+      </div>
+      <div className="px-4 pt-5 pb-3 overflow-x-auto scr">
+        <div className="relative flex items-end gap-2" style={{ height: H + 46, minWidth: 560, paddingLeft: 44 }}>
+          {ticks.map((t) => (
+            <div key={t} className="absolute left-0 right-0 flex items-center gap-2" style={{ bottom: 46 + (t / top) * H, transform: "translateY(50%)" }} aria-hidden="true">
+              <span className="tn mut text-right" style={{ width: 36, fontSize: 11 }}>
+                {kUsd(t)}
+              </span>
+              <span className="flex-1" style={{ borderTop: "1px solid #E5E7EB" }} />
+            </div>
+          ))}
+          {list.map((r) => {
+            const pct = Math.round((r.ventas / r.meta) * 100),
+              on = r.id === selId;
+            return (
+              <button key={r.id} className="relative flex-1 flex flex-col items-center justify-end min-w-0 rounded-md hv" style={{ height: "100%" }} onClick={() => onPick(r.id)} aria-pressed={on} aria-label={`${r.n}: ${fmt(r.ventas)} de ${fmt(r.meta)} (${pct}%)`}>
+                <span className="relative block" style={{ width: "58%", maxWidth: 46, height: H }}>
+                  <span className="absolute tn font-semibold whitespace-nowrap" style={{ fontSize: 11.5, left: "50%", transform: "translateX(-50%)", bottom: (Math.max(r.ventas, r.meta) / top) * H + 5 }}>
+                    {kUsd(r.ventas)}
+                  </span>
+                  <span className="absolute left-0 right-0 bottom-0 rounded-t-sm" style={{ height: (r.ventas / top) * H, background: pct >= 100 ? SEM.ok : on ? BRAND : "#14140F", transition: "height .4s cubic-bezier(.22,1,.36,1), background-color .2s" }} />
+                  <span className="absolute" style={{ left: -6, right: -6, bottom: (r.meta / top) * H, borderTop: "2px solid #6E6E64" }} />
+                </span>
+                <span className={"block truncate w-full text-center text-xs mt-1.5 " + (on ? "font-semibold" : "")}>{r.bot ? "Canal IA" : r.n}</span>
+                <span className="tn text-xs mut">{pct}%</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
 
 /** Dashboard · Comisiones: tablero por asesor, simulador de cierres y acciones sugeridas. */
 export function CommissionsTab() {
@@ -93,7 +154,8 @@ export function CommissionsTab() {
         ]}
       />
       <div className="g2">
-        <div className="p-6">
+        <div className="p-6 flex flex-col gap-6">
+          <SalesChart rows={rows} selId={selId} onPick={setSelId} />
           <div className="sf bd rounded-lg overflow-x-auto scr">
             <table className="tbl tcompact" style={{ minWidth: 640 }}>
               <thead>
@@ -204,12 +266,14 @@ export function CommissionsTab() {
                       const on = k < n;
                       return (
                         <li key={t.pnr} className={"px-3 py-2 flex items-center justify-between gap-2 " + (on ? "sb" : "")}>
-                          <span className="flex items-center gap-2">
-                            <span className="flex items-center justify-center rounded" style={{ width: 16, height: 16, border: "1px solid " + (on ? "#14140F" : "#E5E7EB"), background: on ? "#14140F" : "#FFFFFF" }}>
+                          <span className="flex items-center gap-2.5 min-w-0">
+                            <span className="flex items-center justify-center rounded shrink-0" style={{ width: 16, height: 16, border: "1px solid " + (on ? "#14140F" : "#E5E7EB"), background: on ? "#14140F" : "#FFFFFF" }}>
                               {on && <Check size={11} color="#FFFFFF" strokeWidth={3} />}
                             </span>
-                            <span className="nm">{t.pnr}</span>
-                            <span className="mut">{clientOf(s, t.clientId)?.name}</span>
+                            <span className="min-w-0">
+                              <span className="block truncate font-medium">{clientOf(s, t.clientId)?.name}</span>
+                              <span className="block nm text-xs mut">{t.pnr}</span>
+                            </span>
                           </span>
                           <span className="flex items-center gap-3 shrink-0">
                             <TripStatus st={t.status} />
