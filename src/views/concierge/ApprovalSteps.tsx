@@ -114,7 +114,7 @@ export function ApprovalSteps({ hitl, pnr, net, mg, mgp, tot, onMode, onPrepare,
             <Lock size={13} className="mut" />
             <span className="mut">Enlace de pago seguro</span>
             <span className="nm ink bd rounded-sm px-1.5">
-              pay.mvevip.com/l/
+              pagos.agencia.ec/l/
               {payCodeFor(pnr)}
             </span>
             <span className="mut">El cliente paga con su banco (Datafast con verificación 3-D Secure); la tarjeta nunca pasa por el chat ni por el asesor.</span>
