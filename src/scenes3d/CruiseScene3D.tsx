@@ -83,6 +83,8 @@ const LABEL: Record<6 | 9 | 12, [short: string, long: string]> = {
 /** Etiquetas repartidas a lo largo de la eslora para que nunca se monten entre sí. */
 const LABEL_X: Record<6 | 9 | 12, number> = { 12: -1.4, 9: 1.6, 6: 4.2 };
 const LABEL_Y: Record<6 | 9 | 12, number> = { 12: 0.78, 9: 0.66, 6: 0.62 };
+/** Con las cubiertas separadas, la etiqueta de la 9 se va hacia proa y sube: deja libres las categorías de cabina. */
+const LABEL9_OPEN: [x: number, y: number] = [2.3, 0.98];
 
 /* ---------- mobiliario (instancias estables) ---------- */
 const row = (n: number, x0: number, dx: number, f: (x: number, i: number) => Clone[]): Clone[] => Array.from({ length: n }, (_, i) => f(x0 + i * dx, i)).flat();
@@ -222,8 +224,9 @@ export default function CruiseScene3D({ deck, cabin, addons, exploded, pickDeck,
   // Cabina elegida en azul; las demás se encienden en tono cálido al anochecer.
   const cabMat = (k: CabinKey) => (cabin === k ? <meshPhysicalMaterial color={cabColor(k)} roughness={0.5} clearcoat={0.4} emissive={C.pick} emissiveIntensity={0.32} /> : <GlowMaterial color={C.white} glow={C.warm} max={0.9} roughness={0.55} metalness={0} />);
   const spot = (id: 6 | 9 | 12) => (
-    <Hotspot position={[LABEL_X[id], LABEL_Y[id], id === 6 ? 0.3 : B / 2 - 0.2]} on={deck === id} onPick={() => pickDeck(deckById(id))} label={LABEL[id][1]}>
-      {LABEL[id][exploded ? 1 : 0]}
+    <Hotspot position={[id === 9 && exploded ? LABEL9_OPEN[0] : LABEL_X[id], id === 9 && exploded ? LABEL9_OPEN[1] : LABEL_Y[id], id === 6 ? 0.3 : B / 2 - 0.2]} on={deck === id} onPick={() => pickDeck(deckById(id))} label={LABEL[id][1]}>
+      {/* Con las categorías de cabina a la vista, la cubierta 9 se nombra en corto: primero la cubierta, luego las cabinas. */}
+      {LABEL[id][exploded && !(id === 9 && deck === 9) ? 1 : 0]}
     </Hotspot>
   );
   return (

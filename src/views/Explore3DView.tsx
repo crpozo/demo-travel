@@ -491,7 +491,7 @@ export default function Explore3DView() {
           <div className="px-5 pb-5 mt-auto flex flex-col gap-2">
             <button className="b1 justify-center py-2.5" onClick={reserve}>
               <MessageSquare size={14} />
-              Reservar esta configuración
+              Continuar al Concierge
             </button>
             <button className="b2 justify-center" onClick={() => go("explorar")}>
               Volver a Explorar y Cotizar

@@ -23,7 +23,7 @@ import { go3D, useArmar } from "./explore/useArmar";
 import { cruiseTour } from "./explore/cruiseRoute";
 import { RouteLegend, RouteTour, TOUR_IDLE, type TourState } from "./explore/RouteTour";
 
-import { MapBoundary } from "@/components/map/MapFallback";
+import { MapBoundary, MapLoading } from "@/components/map/MapFallback";
 const TravelMap3D = lazy(() => import("@/components/map/TravelMap3D"));
 
 /** Lado de la etiqueta de cada destino para que no se pisen en el Caribe. */
@@ -345,7 +345,7 @@ export function ExploreView() {
           <div className="xmapcol flex flex-col min-w-0">
             <div className="xmap flex-1">
               <MapBoundary>
-                <Suspense fallback={null}>
+                <Suspense fallback={<MapLoading />}>
                   <TravelMap3D points={mapPoints} activeId={sel} onPick={pickOnMap} fitKey={"all:" + fitN} tour={tourDef} tourStep={tour.step} tourPlaying={tour.playing} tourKey={tour.n} onTourArrive={tourArrive} onTourInterrupt={tourInterrupt} onTourStop={tourJump} ariaLabel="Mapa de destinos desde Quito" />
                 </Suspense>
               </MapBoundary>
@@ -455,7 +455,7 @@ export function ExploreView() {
             })}
           </Stagger>
           <p className={"text-xs mut mt-3 " + (barOn ? "pb-24" : "")}>
-            Precios de ejemplo por persona con vuelo desde Quito, hotel, traslados y seguro.
+            {F.dest === "crucero" ? "Precios de ejemplo por persona con vuelo desde Quito, crucero y cabina, traslados y seguro." : opts.some((o) => o.k === "crucero") ? "Precios de ejemplo por persona con vuelo desde Quito, hotel o crucero, traslados y seguro." : "Precios de ejemplo por persona con vuelo desde Quito, hotel, traslados y seguro."}
           </p>
         </section>
       </div>

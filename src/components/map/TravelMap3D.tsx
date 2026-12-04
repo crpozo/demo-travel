@@ -8,7 +8,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { along, bearing, bezierSpline, greatCircle, length, lineSliceAlong, lineString } from "@turf/turf";
 import type { Feature, FeatureCollection, LineString } from "geojson";
 import { reducedMotion } from "@/lib/format";
-import { MapOff } from "./MapFallback";
+import { MapLoading, MapOff } from "./MapFallback";
 
 /** GeoJSON: siempre [lng, lat]. */
 export type LngLat = [lng: number, lat: number];
@@ -144,6 +144,8 @@ export default function TravelMap3D({ points, activeId, hoverId = null, onPick, 
   const box = useRef<HTMLDivElement>(null);
   /** El mapa no pudo crearse (sin gráficos acelerados o sin estilo): se muestra el aviso. */
   const [failed, setFailed] = useState(false);
+  /** El mapa ya dibujó su primera vista completa; hasta entonces se muestra el fondo de espera. */
+  const [drawn, setDrawn] = useState(false);
   const map = useRef<MapLibreMap | null>(null);
   const ready = useRef(false);
   const markers = useRef(new Map<string, { m: Marker; el: HTMLButtonElement }>());
@@ -201,9 +203,12 @@ export default function TravelMap3D({ points, activeId, hoverId = null, onPick, 
     const dur = Math.max(2600, Math.min(5200, total * 0.9));
     const state = { m: mk, raf: 0 };
     const step = (now: number) => {
-      const t = ((now - t0) % dur) / dur;
-      const a = along(line, total * t).geometry.coordinates;
-      const b = along(line, Math.min(total, total * t + total * 0.01)).geometry.coordinates;
+      // La marca de tiempo del primer fotograma puede ser anterior a `t0`: sin el tope, la distancia
+      // sale negativa y Turf falla con «coord is required» (y el avión se queda sin animar).
+      const t = (Math.max(0, now - t0) % dur) / dur;
+      const d = Math.min(total, Math.max(0, total * t));
+      const a = along(line, d).geometry.coordinates;
+      const b = along(line, Math.min(total, d + total * 0.01)).geometry.coordinates;
       mk.setLngLat([a[0], a[1]]);
       // El icono apunta al este: se resta 90° al rumbo geográfico.
       mk.setRotation(bearing(a, b) - 90);
@@ -327,7 +332,7 @@ export default function TravelMap3D({ points, activeId, hoverId = null, onPick, 
     const li = Math.min(t.lines.length - 1, Math.max(0, Math.ceil(prog - 1e-6) - 1)),
       f = Math.min(1, Math.max(0, prog - li)),
       ln = t.lines[li],
-      d = t.lens[li] * f,
+      d = Math.min(t.lens[li], Math.max(0, t.lens[li] * f || 0)),
       a = along(ln, d).geometry.coordinates,
       back = along(ln, Math.max(0, d - t.lens[li] * 0.01)).geometry.coordinates,
       fwd = along(ln, Math.min(t.lens[li], d + t.lens[li] * 0.01)).geometry.coordinates,
@@ -413,9 +418,10 @@ export default function TravelMap3D({ points, activeId, hoverId = null, onPick, 
     let leg = -1,
       prev = performance.now();
     const tick = (now: number) => {
-      const dt = Math.min(120, now - prev);
-      prev = now;
-      const cur = Math.min(last - 1, Math.floor(t.prog + 1e-6));
+      // Igual que el avión: el primer fotograma puede traer una marca de tiempo anterior a `prev`.
+      const dt = Math.max(0, Math.min(120, now - prev));
+      prev = Math.max(prev, now);
+      const cur = Math.max(0, Math.min(last - 1, Math.floor(t.prog + 1e-6)));
       if (cur !== leg) {
         leg = cur;
         flyTour(lineCoords(leg), 5.6);
@@ -469,8 +475,12 @@ export default function TravelMap3D({ points, activeId, hoverId = null, onPick, 
       const far = () => el.classList.toggle("tm-far", m.getZoom() < 2.1);
       m.on("zoom", far);
       far();
+      // Con mosaicos lentos el aviso no se queda para siempre: el mapa sigue cargando debajo.
+      const giveUp = window.setTimeout(() => !dead && setDrawn(true), 7000);
       m.on("load", () => {
+        window.clearTimeout(giveUp);
         if (dead) return;
+        setDrawn(true);
         const { points: pts, activeId: a, hoverId: h } = live.current;
         m.addSource("tm-routes", { type: "geojson", data: routes(pts, a, h) });
         const color = ["get", "color"] as unknown as string;
@@ -587,6 +597,7 @@ export default function TravelMap3D({ points, activeId, hoverId = null, onPick, 
   return (
     <>
       <div ref={box} className="tm absolute inset-0" role="application" aria-label={ariaLabel} />
+      {!failed && <MapLoading off={drawn} />}
       {failed && <MapOff />}
     </>
   );

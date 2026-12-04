@@ -17,7 +17,7 @@ import { KioskLeads } from "../kiosk/KioskLeads";
 /** Lado del código de aeropuerto para que no se pisen en el Caribe. */
 const CODE_SIDE: Record<string, MapPoint["side"]> = { cancun: "left", crucero: "top", puntacana: "right", galapagos: "left", orlando: "top" };
 
-import { MapBoundary } from "@/components/map/MapFallback";
+import { MapBoundary, MapLoading } from "@/components/map/MapFallback";
 const TravelMap3D = lazy(() => import("@/components/map/TravelMap3D"));
 
 type MapScope = "ajustar" | "americas" | "mundo";
@@ -223,7 +223,7 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
           </div>
           <div className="relative split-r bl" style={{ minHeight: 360 }}>
             <MapBoundary>
-              <Suspense fallback={null}>
+              <Suspense fallback={<MapLoading />}>
                 <TravelMap3D points={points} activeId={open ?? flash} hoverId={hover} onHover={(id) => setHover(id, "map")} onPick={pick} fit={REGION[scope]} fitKey={fitKey} ariaLabel="Mapa de rutas desde Quito" />
               </Suspense>
             </MapBoundary>
