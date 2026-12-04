@@ -32,7 +32,7 @@ export const COMM = 0.03;
 const CLIENTS0: Client[] = [
     { id: "sofia", name: "Sofía Guerrero", city: "Cuenca", kind: "vip", points: 4200, since: 2021, prefs: "Ventana, hoteles boutique, vuelos de mañana", travelsWith: "Su hermana", history: ["japon", "italia"], seller: "gabriela", source: "Cliente recurrente" },
     { id: "roberto", name: "Roberto Jácome", city: "Quito", kind: "prospecto", points: 0, since: 2026, prefs: "Cabina con balcón; celebra el cumpleaños 60 de su esposa", travelsWith: "Su esposa", history: [], seller: "gabriela", source: "WhatsApp → call center" },
-    { id: "cordero", name: "Familia Cordero", city: "Quito", kind: "familia", points: 3100, since: 2022, prefs: "Todo incluido, actividades para niños", travelsWith: "2 adultos, 2 niños", history: ["orlando", "puntacana"], seller: "daniela", source: "Web mvevip.com" },
+    { id: "cordero", name: "Familia Cordero", city: "Quito", kind: "familia", points: 3100, since: 2022, prefs: "Todo incluido, actividades para niños", travelsWith: "2 adultos, 2 niños", history: ["orlando", "puntacana"], seller: "daniela", source: "Web de la agencia" },
     { id: "altavista", name: "Altavista Cia. Ltda.", city: "Quito", kind: "corporativo", points: 0, since: 2024, prefs: "Factura a la empresa; un solo responsable", travelsWith: "Equipo comercial (18)", history: ["cancun"], seller: "marco", source: "Cuenta corporativa", ruc: "1791234567001" },
     { id: "santiago", name: "Santiago R.", city: "Quito", kind: "lead", points: 0, since: 2026, prefs: "Interés en Cancún", travelsWith: "Por definir", history: [], seller: "esteban", source: "Kiosco UIO", prize: "10% en tu próximo viaje", prizeCode: "VIP-7K2Q", createdAt: "09:20" },
 ];

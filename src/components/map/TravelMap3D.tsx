@@ -87,24 +87,6 @@ interface Props {
   ariaLabel: string;
 }
 
-/** Fases del punteado que avanza sobre la ruta (mapa de expedición). */
-const MARCH: number[][] = [
-  [0, 4, 3],
-  [0.5, 4, 2.5],
-  [1, 4, 2],
-  [1.5, 4, 1.5],
-  [2, 4, 1],
-  [2.5, 4, 0.5],
-  [3, 4, 0],
-  [0, 0.5, 3, 3.5],
-  [0, 1, 3, 3],
-  [0, 1.5, 3, 2.5],
-  [0, 2, 3, 2],
-  [0, 2.5, 3, 1.5],
-  [0, 3, 3, 1],
-  [0, 3.5, 3, 0.5],
-];
-
 const PLANE_SVG =
   '<svg width="22" height="22" viewBox="-7 -7 14 14" aria-hidden="true"><path d="M5.5 0 L-0.8 -1.1 L-2.8 -4.6 L-4 -4.6 L-2.6 -1.1 L-4.7 -0.9 L-5.5 -2.3 L-6.1 -2.3 L-5.6 0 L-6.1 2.3 L-5.5 2.3 L-4.7 0.9 L-2.6 1.1 L-4 4.6 L-2.8 4.6 L-0.8 1.1 Z" fill="#14140F" stroke="#FFFFFF" stroke-width=".5" stroke-linejoin="round"/></svg>';
 
@@ -291,11 +273,11 @@ export default function TravelMap3D({ points, activeId, hoverId = null, onPick, 
       }
       const { m: mk, el } = entry;
       mk.setLngLat(p.lngLat);
-      mk.setOffset(p.offset || [0, 0]);
+      if (!expedition) mk.setOffset(p.offset || [0, 0]);
       el.style.setProperty("--tm", p.color || INK);
-      el.dataset.side = p.side || "right";
+      if (!expedition) el.dataset.side = p.side || "right";
       el.dataset.badge = p.badge ? "1" : "0";
-      if (p.weight) el.style.setProperty("--tm-s", Math.round(22 + Math.min(16, Math.log10(Math.max(1, p.weight)) * 7 + (p.badge && p.badge.length > 2 ? 4 : 0))) + "px");
+      if (p.weight) el.style.setProperty("--tm-s", Math.round(22 + Math.min(10, Math.log10(Math.max(1, p.weight)) * 3 + (p.badge && p.badge.length > 2 ? 3 : 0))) + "px");
       else el.style.removeProperty("--tm-s");
       el.setAttribute("aria-label", p.ariaLabel || [p.label, p.sub].filter(Boolean).join(", "));
       const html =
@@ -307,6 +289,68 @@ export default function TravelMap3D({ points, activeId, hoverId = null, onPick, 
       }
     });
     paint();
+    if (expedition) window.requestAnimationFrame(placeLabels);
+  };
+
+  /** Expedición: separa los marcadores que se pisan y pone cada etiqueta en el lado libre (o la oculta). */
+  const placeLabels = () => {
+    const m = map.current;
+    if (!m) return;
+    type R = [number, number, number, number];
+    const hit = (a: R, b: R) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+    const hp = m.project(QUITO);
+    const boxes: R[] = [
+      [hp.x - 12, hp.y - 12, hp.x + 12, hp.y + 12],
+      [hp.x - 26, hp.y + 12, hp.x + 26, hp.y + 32],
+    ];
+    const items = live.current.points
+      .flatMap((p) => {
+        const e = markers.current.get(p.id);
+        return e ? [{ p, e, r: (e.el.offsetWidth || 24) / 2, pos: m.project(p.lngLat) }] : [];
+      })
+      .sort((a, b) => (b.p.weight || 0) - (a.p.weight || 0));
+    const pins: { x: number; y: number; r: number }[] = [];
+    for (const it of items) {
+      let { x, y } = it.pos;
+      for (let n = 0; n < 6; n++) {
+        const q = pins.find((c) => Math.hypot(c.x - x, c.y - y) < c.r + it.r + 3);
+        if (!q) break;
+        let dx = x - q.x,
+          dy = y - q.y;
+        if (Math.abs(dx) + Math.abs(dy) < 0.5) {
+          dx = 0;
+          dy = -1;
+        }
+        const d = Math.hypot(dx, dy),
+          need = q.r + it.r + 4;
+        x = q.x + (dx / d) * need;
+        y = q.y + (dy / d) * need;
+      }
+      it.e.m.setOffset([x - it.pos.x, y - it.pos.y]);
+      pins.push({ x, y, r: it.r });
+      boxes.push([x - it.r, y - it.r, x + it.r, y + it.r]);
+      it.pos.x = x;
+      it.pos.y = y;
+    }
+    for (const it of items) {
+      const lab = it.e.el.querySelector<HTMLElement>(".tm-lab");
+      if (!lab) continue;
+      const w = lab.offsetWidth + 4,
+        h = lab.offsetHeight + 2,
+        { x, y } = it.pos,
+        g = it.r + 6;
+      const opts: [string, R][] = [
+        ["right", [x + g, y - h / 2, x + g + w, y + h / 2]],
+        ["left", [x - g - w, y - h / 2, x - g, y + h / 2]],
+        ["top", [x - w / 2, y - g - h, x + w / 2, y - g]],
+        ["bottom", [x - w / 2, y + g, x + w / 2, y + g + h]],
+      ];
+      const self = boxes.find((b) => b[0] === x - it.r && b[1] === y - it.r);
+      const ok = opts.find(([, r]) => !boxes.some((b) => b !== self && hit(r, b)));
+      it.e.el.dataset.side = ok ? ok[0] : "right";
+      it.e.el.dataset.lab = ok ? "1" : "0";
+      if (ok) boxes.push(ok[1]);
+    }
   };
 
   const syncRoutes = () => {
@@ -475,7 +519,6 @@ export default function TravelMap3D({ points, activeId, hoverId = null, onPick, 
     const el = box.current;
     if (!el) return;
     let dead = false;
-    let march = 0;
     let ro: ResizeObserver | null = null;
 
     const create = async () => {
@@ -532,19 +575,15 @@ export default function TravelMap3D({ points, activeId, hoverId = null, onPick, 
           }
         }
         const color = (expedition ? ROUTE : ["get", "color"]) as unknown as string;
-        const width = (expedition ? ["+", ["get", "w"], ["case", ["get", "on"], 1.6, 0]] : ["case", ["get", "on"], 3.2, 1.7]) as unknown as number;
-        const opacity = ["case", ["get", "dim"], expedition ? 0.4 : 0.22, 0.95] as unknown as number;
+        // Expedición: líneas finas y continuas; solo la ruta elegida gana peso.
+        const width = (expedition ? ["case", ["get", "on"], 2.6, 1.1] : ["case", ["get", "on"], 3.2, 1.7]) as unknown as number;
+        const opacity = (expedition ? ["case", ["get", "on"], 1, ["get", "dim"], 0.12, 0.45] : ["case", ["get", "dim"], 0.22, 0.95]) as unknown as number;
         m.addLayer({ id: "tm-routes-halo", type: "line", source: "tm-routes", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#FFFFFF", "line-width": 5, "line-opacity": ["case", ["get", "on"], 0.9, 0] as unknown as number } });
-        m.addLayer({ id: "tm-routes-solid", type: "line", source: "tm-routes", filter: expedition ? ["==", ["get", "id"], ""] : ["!", ["get", "dashed"]], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": color, "line-width": width, "line-opacity": opacity } });
-        m.addLayer({ id: "tm-routes-dash", type: "line", source: "tm-routes", filter: expedition ? ["has", "id"] : ["get", "dashed"], layout: { "line-join": "round" }, paint: { "line-color": color, "line-width": width, "line-opacity": opacity, "line-dasharray": expedition ? MARCH[0] : [1.4, 1.6] } });
-        if (expedition && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-          // La línea punteada avanza desde Quito hacia cada destino.
-          let n = 0;
-          march = window.setInterval(() => {
-            if (dead || !m.getLayer("tm-routes-dash")) return;
-            n = (n + 1) % MARCH.length;
-            m.setPaintProperty("tm-routes-dash", "line-dasharray", MARCH[n]);
-          }, 70);
+        m.addLayer({ id: "tm-routes-solid", type: "line", source: "tm-routes", filter: expedition ? ["has", "id"] : ["!", ["get", "dashed"]], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": color, "line-width": width, "line-opacity": opacity } });
+        m.addLayer({ id: "tm-routes-dash", type: "line", source: "tm-routes", filter: expedition ? ["==", ["get", "id"], ""] : ["get", "dashed"], layout: { "line-join": "round" }, paint: { "line-color": color, "line-width": width, "line-opacity": opacity, "line-dasharray": [1.4, 1.6] } });
+        if (expedition) {
+          m.on("moveend", placeLabels);
+          m.on("zoomend", placeLabels);
         }
         m.addSource("tm-tour", { type: "geojson", data: EMPTY });
         const ghost = (a: number, b: number) => ["case", ["get", "ghost"], a, b] as unknown as number;
@@ -597,7 +636,6 @@ export default function TravelMap3D({ points, activeId, hoverId = null, onPick, 
     const pins = markers.current;
     return () => {
       dead = true;
-      window.clearInterval(march);
       ro?.disconnect();
       stopPlane();
       clearTour();

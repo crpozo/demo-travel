@@ -217,6 +217,11 @@
 .tm-pin[data-side="right"] .tm-lab{left:100%;top:50%;transform:translateY(-50%);margin-left:7px}
 .tm-pin[data-side="left"] .tm-lab{right:100%;top:50%;transform:translateY(-50%);margin-right:7px;text-align:right}
 .tm-pin[data-side="top"] .tm-lab{bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:5px;text-align:center}
+.tm-pin[data-side="bottom"] .tm-lab{top:100%;left:50%;transform:translateX(-50%);margin-top:5px;text-align:center}
+.tm-pin[data-lab="0"]:not([data-on="1"]):not(:hover) .tm-lab{opacity:0}
+.tm-exp .tm-lab i{display:none}
+.tm-exp .tm-pin[data-on="1"] .tm-lab i,.tm-exp .tm-pin:hover .tm-lab i{display:block}
+.tm-exp .tm-pin:hover,.tm-exp .tm-pin[data-on="1"]{z-index:3}
 .tm-tint .tm-lab{text-shadow:0 0 2px var(--color-sand),0 0 2px var(--color-sand),0 0 3px var(--color-sand),0 0 5px var(--color-sand)}
 .tm-exp .tm-home-dot{background:var(--color-route);box-shadow:0 0 0 3px var(--color-sand),0 0 0 4.5px var(--color-route)}
 .tm-exp .tm-lab b{letter-spacing:.04em}

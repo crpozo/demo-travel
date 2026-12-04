@@ -29,7 +29,7 @@ export const SYS: SystemNode[] = [
   { t: "Call center", v: "call-center", srv: "callcenter", perm: "write-gated", scope: "Notas y extras del viaje", hoy: "Asesores con el ERP abierto.", next: "Copiloto que llena el viaje y alerta a supervisión." },
   { t: "Comisiones", v: "comisiones", srv: "rewards", perm: "write-gated", scope: "Acciones sugeridas", hoy: "Tablero de ganancias por vendedor.", next: "Comisión proyectada calculada desde los viajes." },
   { t: "Pagos", v: "pagos", srv: "bancos", perm: "write-gated", scope: "Conciliación con aprobación humana", hoy: "Integración bancaria funcionando.", next: "Conciliación con aprobación humana de los casos dudosos." },
-  { t: "Web mvevip.com", v: "explorar", srv: "web-buscador", perm: "read", scope: "Búsqueda y paridad", hoy: "Página y buscador de vuelos y hoteles.", next: "Portada por cliente y paridad de tarifas." },
+  { t: "Web de la agencia", v: "explorar", srv: "web-buscador", perm: "read", scope: "Búsqueda y paridad", hoy: "Página y buscador de vuelos y hoteles.", next: "Portada por cliente y paridad de tarifas." },
 ];
 
 export function Topology() {

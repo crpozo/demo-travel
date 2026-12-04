@@ -28,8 +28,8 @@ function Link({ l, k, on, dim }: { l: ArchLink; k: number; on: boolean; dim: boo
   const color = linkColor(l);
   return (
     <group>
-      <Line points={pts} color={color} lineWidth={on ? 3.4 : 1.8} dashed={l.mode === "consulta"} dashSize={0.2} gapSize={0.12} transparent opacity={dim ? 0.08 : on ? 1 : 0.7} />
-      <mesh ref={dot} visible={!dim} scale={on ? 1.6 : 1}>
+      <Line points={pts} color={color} lineWidth={on ? 3.6 : 1.1} dashed={l.mode === "consulta"} dashSize={0.2} gapSize={0.12} transparent opacity={on ? 1 : dim ? 0.07 : 0.2} />
+      <mesh ref={dot} visible={on} scale={1.6}>
         <sphereGeometry args={[0.09, 14, 14]} />
         <meshBasicMaterial color={color} />
       </mesh>
@@ -48,7 +48,7 @@ function Node({ n, on, near, dim, hue, onPick }: { n: ArchNode; on: boolean; nea
     if (ring.current) ring.current.rotation.z = clock.elapsedTime * 0.6;
   });
   const lit = on || near;
-  const o = dim ? 0.22 : 1;
+  const o = dim ? 0.38 : 1;
   const col = n.c ?? INK;
   // Un canal o un sistema toma el color del agente elegido con el que se conecta.
   const tint = lit ? hue : null;
@@ -175,7 +175,7 @@ function Stage({ sel, onPick }: { sel: string | null; onPick: (id: string | null
 function Fit() {
   const { camera, size } = useThree();
   useEffect(() => {
-    const d = Math.max(20, 32.5 / (size.width / size.height));
+    const d = Math.max(21, 34 / (size.width / size.height));
     camera.position.setLength(d);
     camera.updateProjectionMatrix();
   }, [camera, size]);

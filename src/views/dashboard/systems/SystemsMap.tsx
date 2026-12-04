@@ -5,6 +5,8 @@ import { LINKS, MODE_LABEL, NODES, STORY, TIER_LABEL, linksOf, nodeOf } from "./
 
 const SystemsScene3D = lazy(() => import("@/scenes3d/SystemsScene3D"));
 
+const AGENTS = NODES.filter((x) => x.tier === "agente");
+
 const KIND = { canal: "Canal", agente: "Agente de IA", sistema: "Sistema" } as const;
 
 export function SystemsMap() {
@@ -16,11 +18,19 @@ export function SystemsMap() {
     const t = setTimeout(() => setStep((x) => (x + 1 < STORY.length ? x + 1 : -1)), 3400);
     return () => clearTimeout(t);
   }, [step]);
-  const shown = step >= 0 ? STORY[step][0] : sel;
+  /** Presentación: mientras nadie toca nada, se ilumina un agente a la vez para que sus conexiones se lean solas. */
+  const [auto, setAuto] = useState(0);
+  useEffect(() => {
+    if (auto < 0 || step >= 0) return;
+    const t = setTimeout(() => setAuto((x) => (x < 0 ? x : (x + 1) % AGENTS.length)), 3600);
+    return () => clearTimeout(t);
+  }, [auto, step]);
+  const shown = step >= 0 ? STORY[step][0] : auto >= 0 ? AGENTS[auto].id : sel;
   const n = shown ? nodeOf(shown) : undefined;
   const pick = (id: string | null) => {
     setStep(-1);
-    setSel((x) => (x === id ? null : id));
+    setAuto(-1);
+    setSel((x) => (x === id && auto < 0 ? null : id));
   };
   return (
     <section className="sf bd rounded-lg overflow-hidden" aria-label="Cómo se conectan los agentes con los sistemas">
@@ -35,7 +45,7 @@ export function SystemsMap() {
             <span style={{ width: 18, borderTop: "2px dashed #6E6E64" }} />
             Solo consulta
           </span>
-          <button className={step >= 0 ? "b2" : "b1"} onClick={() => (step >= 0 ? setStep(-1) : (setSel(null), setStep(0)))}>
+          <button className={step >= 0 ? "b2" : "b1"} onClick={() => (step >= 0 ? setStep(-1) : (setSel(null), setAuto(-1), setStep(0)))}>
             {step >= 0 ? <Pause size={14} /> : <Play size={14} />}
             {step >= 0 ? "Detener" : "Ver el recorrido de una reserva"}
           </button>
@@ -58,7 +68,10 @@ export function SystemsMap() {
         <aside className="arch-side">
           {n ? (
             <>
-              <p className="text-xs mut">{KIND[n.tier]}</p>
+              <p className="text-xs mut flex items-center gap-1.5">
+                {n.c && <span className="inline-block rounded-full" style={{ width: 8, height: 8, background: n.c }} />}
+                {KIND[n.tier]}
+              </p>
               <h3 className="ed text-lg" style={{ lineHeight: 1.2 }}>
                 {n.n}
               </h3>
