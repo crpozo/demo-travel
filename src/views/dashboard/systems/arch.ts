@@ -12,6 +12,8 @@ export interface ArchNode {
   s?: string;
   /** Qué es o qué hace, en una frase. */
   d: string;
+  /** Color propio del agente (solo en este mapa: identifica, no indica estado). */
+  c?: string;
   /** Posición sobre su piso: x, z. */
   p: [number, number];
 }
@@ -32,13 +34,13 @@ export const NODES: ArchNode[] = [
   { id: "kiosco", tier: "canal", n: "Kiosco Aeropuerto", s: "Kiosco", d: "El tótem del aeropuerto: atiende, vende servicios y capta contactos.", p: [2.4, -0.7] },
   { id: "asesor", tier: "canal", n: "Asesores", d: "El equipo de la agencia: revisa, aprueba y atiende en persona.", p: [4.8, 0.5] },
 
-  { id: "concierge", tier: "agente", n: "Concierge", d: "Conversa con el viajero, arma la propuesta y la ajusta a su presupuesto.", p: [-5.1, 0.9] },
-  { id: "buscador", tier: "agente", n: "Buscador de tarifas", s: "Buscador", d: "Compara en segundos tarifa directa, GDS y portales públicos, y ordena lo mejor.", p: [-3.4, -1] },
-  { id: "llamadas", tier: "agente", n: "Copiloto de llamadas", s: "Llamadas", d: "Escucha la llamada, llena la ficha del cliente y avisa a supervisión si se complica.", p: [-1.7, 0.9] },
-  { id: "kioscoag", tier: "agente", n: "Anfitrión del kiosco", s: "Kiosco", d: "Reconoce al pasajero, informa su vuelo y le ofrece servicios para su viaje.", p: [0, -1] },
-  { id: "pagos", tier: "agente", n: "Conciliación de pagos", s: "Pagos", d: "Empareja cada depósito o cobro con su reserva y señala los casos dudosos.", p: [1.7, 0.9] },
-  { id: "facturas", tier: "agente", n: "Facturación", d: "Prepara la factura electrónica de cada cobro para que el equipo la autorice.", p: [3.4, -1] },
-  { id: "comisiones", tier: "agente", n: "Comisiones", d: "Calcula lo que gana cada asesor y sugiere qué cierre lo acerca a su meta.", p: [5.1, 0.9] },
+  { id: "concierge", c: "#075985", tier: "agente", n: "Concierge", d: "Conversa con el viajero, arma la propuesta y la ajusta a su presupuesto.", p: [-5.1, 0.9] },
+  { id: "buscador", c: "#0D9488", tier: "agente", n: "Buscador de tarifas", s: "Buscador", d: "Compara en segundos tarifa directa, GDS y portales públicos, y ordena lo mejor.", p: [-3.4, -1] },
+  { id: "llamadas", c: "#7C3AED", tier: "agente", n: "Copiloto de llamadas", s: "Llamadas", d: "Escucha la llamada, llena la ficha del cliente y avisa a supervisión si se complica.", p: [-1.7, 0.9] },
+  { id: "kioscoag", c: "#DB2777", tier: "agente", n: "Anfitrión del kiosco", s: "Kiosco", d: "Reconoce al pasajero, informa su vuelo y le ofrece servicios para su viaje.", p: [0, -1] },
+  { id: "pagos", c: "#4D7C0F", tier: "agente", n: "Conciliación de pagos", s: "Pagos", d: "Empareja cada depósito o cobro con su reserva y señala los casos dudosos.", p: [1.7, 0.9] },
+  { id: "facturas", c: "#C2410C", tier: "agente", n: "Facturación", d: "Prepara la factura electrónica de cada cobro para que el equipo la autorice.", p: [3.4, -1] },
+  { id: "comisiones", c: "#A16207", tier: "agente", n: "Comisiones", d: "Calcula lo que gana cada asesor y sugiere qué cierre lo acerca a su meta.", p: [5.1, 0.9] },
 
   { id: "gds", tier: "sistema", n: "Aerolíneas · tarifa directa / GDS", s: "Aerolíneas", d: "Disponibilidad y precios de vuelos en tiempo real.", p: [-5, 0.6] },
   { id: "hoteles", tier: "sistema", n: "Hoteles y navieras", s: "Hoteles", d: "Habitaciones, cabinas y excursiones de los proveedores.", p: [-3, -0.8] },
@@ -76,6 +78,8 @@ export const LINKS: ArchLink[] = [
 export const MODE_LABEL: Record<Mode, string> = { consulta: "Solo consulta", aprobacion: "Con aprobación del equipo" };
 export const nodeOf = (id: string): ArchNode | undefined => NODES.find((n) => n.id === id);
 export const pos3 = (n: ArchNode): [number, number, number] => [n.p[0], TIER_Y[n.tier], n.p[1]];
+/** Color del agente que participa en el enlace. */
+export const linkColor = (l: ArchLink): string => nodeOf(l.a)?.c ?? nodeOf(l.b)?.c ?? "#6E6E64";
 export const linksOf = (id: string): ArchLink[] => LINKS.filter((l) => l.a === id || l.b === id);
 
 /** El recorrido de una reserva, paso a paso: nodo que se ilumina y qué ocurre. */

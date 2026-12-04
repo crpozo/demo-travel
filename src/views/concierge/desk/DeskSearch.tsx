@@ -2,7 +2,7 @@
    las mejores opciones de vuelo, alojamiento y tours de todas las fuentes, con el total armado. */
 import { useEffect, useMemo, useState } from "react";
 import { DEST } from "@/data/seed";
-import { fmt } from "@/lib/format";
+import { fmt, reducedMotion } from "@/lib/format";
 import { useAgency } from "@/store/useAgencyStore";
 import { ArrowRight, Check, Search } from "@/components/ui/icons";
 import {
@@ -17,6 +17,7 @@ import {
 } from "./search";
 
 const MARGIN = 0.126;
+const THINK = ["Entendiendo el pedido: destino, fechas, horas y viajeros", "Consultando tarifa directa y GDS de las aerolíneas", "Comparando con portales públicos (OTA)", "Revisando hoteles, cabinas y tours disponibles", "Ordenando por precio y cercanía a la hora pedida"];
 
 function Tag({ t }: { t: string }) {
   return <span className="desk-tag">{t}</span>;
@@ -69,7 +70,8 @@ export function DeskSearch() {
   };
   useEffect(() => {
     if (!scan) return;
-    const t = setTimeout(() => setScan(0), 520);
+    // La IA «piensa» paso a paso y al terminar entrega la respuesta.
+    const t = setTimeout(() => setScan((x) => (x >= THINK.length ? 0 : x + 1)), reducedMotion() ? 0 : 430);
     return () => clearTimeout(t);
   }, [scan]);
   const set = (patch: Partial<DeskParams>) => {
@@ -144,7 +146,6 @@ export function DeskSearch() {
               className="desk-ex"
               onClick={() => {
                 setText(e);
-                run(e, defaults());
               }}
             >
               {e}
@@ -153,7 +154,17 @@ export function DeskSearch() {
         </div>
       </form>
 
-      {searched && (
+      {scan > 0 && (
+        <ol className="desk-think" role="status" aria-label="Buscando">
+          {THINK.map((t, i) => (
+            <li key={t} data-st={i + 1 < scan ? "ok" : i + 1 === scan ? "on" : "wait"}>
+              <span className="desk-think-dot">{i + 1 < scan && <Check size={11} strokeWidth={3} />}</span>
+              {t}
+            </li>
+          ))}
+        </ol>
+      )}
+      {searched && !scan && (
         <>
           <div className="desk-params" aria-label="Parámetros de la búsqueda">
             <label>
@@ -249,7 +260,7 @@ export function DeskSearch() {
           </div>
 
           <div className="desk-src" role="status">
-            <span className="desk-bar" data-on={scan ? "1" : "0"} />
+            
             {r.sources.map(([n, c]) => (
               <span key={n} className="inline-flex items-center gap-1.5">
                 <Check size={13} />
@@ -266,7 +277,7 @@ export function DeskSearch() {
             </span>
           </div>
 
-          <div className="desk-grid" style={{ opacity: scan ? 0.45 : 1 }}>
+          <div className="desk-grid">
             <section className="desk-col" aria-label="Vuelos">
               <h2>
                 Vuelos{" "}
