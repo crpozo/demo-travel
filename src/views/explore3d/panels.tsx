@@ -1,5 +1,7 @@
 /* Paneles de detalle bajo la maqueta 3D: cubiertas y cabinas, recorrido por días y zonas del resort. */
-import { Pause, Play } from "@/components/ui/icons";
+import { Check, Pause, Play } from "@/components/ui/icons";
+import { Photo } from "@/components/ui/Photo";
+import { PEXELS_CATALOG } from "@/services/pexels";
 import { fmt } from "@/lib/format";
 import { explorePkg, type ExploreFilters } from "@/views/explore/catalog";
 import { DEST } from "@/data/seed";
@@ -84,6 +86,7 @@ interface GalapagosPanelProps {
 
 /** Línea de tiempo del recorrido y detalle del día bajo la maqueta. */
 export function GalapagosPanel({ day, playing, onToggle, jump }: GalapagosPanelProps) {
+  const st = GAL_STOPS[day];
   return (
     <div className="sf bd rounded-lg overflow-hidden">
       <div className="px-4 py-3 bb flex flex-wrap items-center gap-3">
@@ -105,23 +108,55 @@ export function GalapagosPanel({ day, playing, onToggle, jump }: GalapagosPanelP
           ))}
         </ol>
       </div>
-      <div key={day} className="vin px-4 py-3 grid gap-3 md:grid-cols-3">
-        <div className="md:col-span-2">
-          <div className="text-sm font-semibold">
-            {"Día "}
-            <span className="tn">{day + 1}</span>
-            {" · "}
-            {GAL_STOPS[day].t}
+      <div key={day} className="vin galday">
+        {st.foto && <Photo photo={PEXELS_CATALOG[st.foto]} className="galday-photo" zoom={false} />}
+        <div className="px-4 py-4 min-w-0">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <h3 className="text-base font-semibold" style={{ letterSpacing: "-.02em" }}>
+              {"Día "}
+              <span className="tn">{day + 1}</span>
+              {" · "}
+              {st.t}
+            </h3>
+            <span className="text-xs mut">
+              {st.isla}
+              {" · esfuerzo "}
+              {st.nivel.toLowerCase()}
+            </span>
           </div>
-          <p className="text-sm mut mt-0.5">{GAL_STOPS[day].d}</p>
-        </div>
-        <div>
-          <div className="text-xs mut">Avistamientos</div>
-          <ul className="text-sm mt-0.5">
-            {GAL_STOPS[day].av.map((a) => (
-              <li key={a}>{a}</li>
+          <ol className="mt-3 flex flex-col" aria-label="Programa del día">
+            {st.plan.map(([h, a, d], i) => (
+              <li key={h} className="galstep">
+                <span className="nm text-xs mut pt-0.5">{h}</span>
+                <span className="galstep-rail" aria-hidden="true" data-last={i === st.plan.length - 1 ? "1" : "0"} />
+                <span className="pb-3 min-w-0">
+                  <span className="block text-sm font-medium">{a}</span>
+                  <span className="block text-sm mut">{d}</span>
+                </span>
+              </li>
             ))}
-          </ul>
+          </ol>
+        </div>
+        <div className="px-4 py-4 galday-side flex flex-col gap-3">
+          <div>
+            <div className="lbl">Avistamientos probables</div>
+            <ul className="text-sm mt-1 flex flex-col gap-0.5">
+              {st.av.map((a) => (
+                <li key={a}>{a}</li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <div className="lbl">Incluido ese día</div>
+            <ul className="text-sm mt-1 flex flex-col gap-0.5">
+              {st.incl.map((a) => (
+                <li key={a} className="flex gap-1.5">
+                  <Check size={14} className="mut" style={{ marginTop: 3 }} />
+                  {a}
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </div>
     </div>

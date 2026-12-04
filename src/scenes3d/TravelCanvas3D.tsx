@@ -180,9 +180,16 @@ const SEA_COLOR = `
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.97, 0.99, 0.98) * (0.3 + 0.7 * day), seaFoam * 0.9);
   diffuseColor.rgb = mix(diffuseColor.rgb, uSky, seaFr * 0.42 * (1.0 - seaFoam));
 }`;
+/* Oleaje en la tarjeta gráfica: la malla ya no se recalcula en cada fotograma. */
+const SEA_WAVE_N = `
+{ float wa = position.x * 0.55 + uTime * 0.85; float wb = position.z * 0.42 + position.x * 0.18 + uTime * 0.6;
+  objectNormal = normalize(vec3(-(0.022 * cos(wa) + 0.0063 * cos(wb)), 1.0, -0.0147 * cos(wb))); }`;
+const SEA_WAVE_P = `
+transformed.y += sin(position.x * 0.55 + uTime * 0.85) * 0.04 + sin(position.z * 0.42 + position.x * 0.18 + uTime * 0.6) * 0.035;
+vSeaPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`;
 const SEA_NORMAL = `(texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0 + (texture2D( normalMap, vNormalMapUv.yx * 2.3 + vec2(uTime * 0.021, -uTime * 0.016) ).xyz * 2.0 - 1.0) * vec3(0.7, 0.7, 0.0))`;
 
-/** Mar: malla amplia (se pierde en la niebla del horizonte) con oleaje discreto en cada frame. */
+/** Mar: malla amplia (se pierde en la niebla del horizonte) con oleaje discreto. */
 function Ocean({ matRef, shore }: { matRef: { current: THREE.MeshPhysicalMaterial | null }; shore: { current: ShoreField | null } }) {
   const scene = useThree((s) => s.scene);
   const geo = useMemo(() => {
@@ -200,7 +207,10 @@ function Ocean({ matRef, shore }: { matRef: { current: THREE.MeshPhysicalMateria
   const compile = useMemo(
     () => (sh: { uniforms: Record<string, unknown>; vertexShader: string; fragmentShader: string }) => {
       Object.assign(sh.uniforms, { uTime: u.uTime, uSky: u.uSky, uShore: u.uShore, uShoreBox: u.uShoreBox, uShoreOn: u.uShoreOn });
-      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vSeaPos;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvSeaPos = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+      sh.vertexShader = sh.vertexShader
+        .replace("#include <common>", "#include <common>\nuniform float uTime; varying vec3 vSeaPos;")
+        .replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>" + SEA_WAVE_N)
+        .replace("#include <begin_vertex>", "#include <begin_vertex>" + SEA_WAVE_P);
       sh.fragmentShader = sh.fragmentShader
         .replace("#include <common>", "#include <common>" + SEA_PARS)
         .replace("#include <color_fragment>", "#include <color_fragment>" + SEA_COLOR)
@@ -225,16 +235,8 @@ function Ocean({ matRef, shore }: { matRef: { current: THREE.MeshPhysicalMateria
     u.uShore.value = f ? f.tex : u.blank;
     if (f) u.uShoreBox.value.set(f.box[0], f.box[1], f.box[2], f.box[3]);
     if (reducedMotion()) return;
-    const t = clock.elapsedTime,
-      pos = geo.attributes.position as THREE.BufferAttribute;
+    const t = clock.elapsedTime;
     u.uTime.value = t;
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i),
-        z = pos.getZ(i);
-      pos.setY(i, Math.sin(x * 0.55 + t * 0.85) * 0.04 + Math.sin(z * 0.42 + x * 0.18 + t * 0.6) * 0.035);
-    }
-    pos.needsUpdate = true;
-    geo.computeVertexNormals();
     ripple.offset.set(t * 0.011, t * 0.007);
   });
   return (

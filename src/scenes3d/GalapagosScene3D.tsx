@@ -6,7 +6,7 @@ import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { reducedMotion } from "@/lib/format";
 import { GAL_STOPS, ISLANDS, type Island } from "@/views/explore3d/data";
-import { C, GlowMaterial, Hotspot, Matte, NightLight, Paint, extrudeUp, noise2, shoreField, smooth, useShore } from "./kit";
+import { C, GlowMaterial, Hotspot, Matte, NightLight, Paint, extrudeUp, noise2, shoreField, smooth, useShore, type ShoreField } from "./kit";
 import { GalapagosFauna, type Spot } from "./GalapagosFauna";
 import { GAL_ANCHORS, GAL_LEGS, gx, gz } from "./poses";
 
@@ -149,6 +149,12 @@ function islandGeo(isl: Island): THREE.BufferGeometry {
   return g;
 }
 
+/* El relieve y la costa se calculan una sola vez: al volver a la pestaña la escena monta al instante. */
+let ISLAND_GEOS: { n: string; geo: THREE.BufferGeometry }[] | null = null;
+const islandGeos = () => (ISLAND_GEOS ??= ISLANDS.map((isl) => ({ n: isl.n, geo: islandGeo(isl) })));
+let SHORE_FIELD: ShoreField | null = null;
+const shore = () => (SHORE_FIELD ??= shoreField([-9.5, -6, 19, 12.5], landDist, 0.9, 176));
+
 const anchor = (i: number, y = 0): THREE.Vector3 => new THREE.Vector3(gx(GAL_ANCHORS[i][0]), y, gz(GAL_ANCHORS[i][1]));
 
 /** Etiqueta de cada parada: [texto, altura del pin]. */
@@ -232,9 +238,9 @@ export default function GalapagosScene3D({ day, jump, onArrive, follow }: Props)
     followRef.current = !!follow;
   });
 
-  const islands = useMemo(() => ISLANDS.map((isl) => ({ n: isl.n, geo: islandGeo(isl) })), []);
+  const islands = islandGeos();
   // La costa del archipiélago para el mar: bajío turquesa y espuma alrededor de cada isla.
-  useShore(useMemo(() => shoreField([-9.5, -6, 19, 12.5], landDist, 0.9, 224), []));
+  useShore(shore());
   const legs = useMemo(() => GAL_LEGS.map((pts) => new THREE.CatmullRomCurve3(pts.map(([x, y]) => new THREE.Vector3(gx(x), 0, gz(y))), false, "centripetal")), []);
   // La ruta se dibuja sobre el agua, por el mismo rumbo que sigue el yate.
   const routes = useMemo(
@@ -245,12 +251,6 @@ export default function GalapagosScene3D({ day, jump, onArrive, follow }: Props)
         return g;
       }),
     [legs],
-  );
-  useEffect(
-    () => () => {
-      islands.forEach((i) => i.geo.dispose());
-    },
-    [islands],
   );
   useEffect(() => () => routes.forEach((a) => a.dispose()), [routes]);
 

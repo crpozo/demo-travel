@@ -10,13 +10,15 @@ interface SegProps<T extends string> {
   /** Se comporta como lista de pestañas (role="tablist"). */
   tabs?: boolean;
   buttonStyle?: CSSProperties;
+  /** Ocupa todo el ancho y reparte las opciones por igual. */
+  fill?: boolean;
 }
 
 /** Selector segmentado: la píldora se desliza sola con `layoutId` (sin medir el DOM). */
-export function Seg<T extends string>({ value, onChange, options, ariaLabel, className = "", tabs, buttonStyle }: SegProps<T>) {
+export function Seg<T extends string>({ value, onChange, options, ariaLabel, className = "", tabs, buttonStyle, fill }: SegProps<T>) {
   const id = useId();
   return (
-    <div className={"seg lp " + className} role={tabs ? "tablist" : "group"} aria-label={ariaLabel}>
+    <div className={"seg lp " + (fill ? "sfill " : "") + className} role={tabs ? "tablist" : "group"} aria-label={ariaLabel}>
       {options.map(([v, label]) => {
         const on = value === v;
         return (

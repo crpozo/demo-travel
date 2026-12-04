@@ -17,8 +17,8 @@
   /* Marca (identidad de viajes). No se usan para estados: ok, advertencia, alerta y activo van arriba. */
   --color-brand: #075985;
   --color-brand-strong: #0C4A6E;
-  --color-pick: #0F766E;
-  --color-pick-soft: #E3F4F1;
+  --color-pick: #075985;
+  --color-pick-soft: #EAF6FC;
   --color-sky: #EAF6FC;
   --color-sand: #F5EBDD;
   --color-route: #B23A2B;
@@ -59,6 +59,8 @@
 .inp:focus{outline:2px solid var(--color-brand);outline-offset:-1px}
 .lbl{font-size:12px;color:#6E6E64;font-weight:500}
 .seg{display:inline-flex;border:1px solid #E5E7EB;border-radius:6px;overflow:hidden;background:#fff;position:relative}
+.seg.sfill{display:flex;width:100%}
+.mv .seg.sfill>button{flex:1 1 0;min-width:0;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mv .seg>button{position:relative;z-index:1;background:transparent}
 .shim{position:relative;overflow:hidden}
 .shim::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:3;background:linear-gradient(100deg,rgba(247,247,248,0) 15%,rgba(247,247,248,.95) 50%,rgba(247,247,248,0) 85%);transform:translateX(-100%);animation:shim .5s cubic-bezier(.22,1,.36,1) forwards}
@@ -213,7 +215,7 @@
 .tm-pin[data-side="right"] .tm-lab{left:100%;top:50%;transform:translateY(-50%);margin-left:7px}
 .tm-pin[data-side="left"] .tm-lab{right:100%;top:50%;transform:translateY(-50%);margin-right:7px;text-align:right}
 .tm-pin[data-side="top"] .tm-lab{bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:5px;text-align:center}
-.tm-exp .tm-lab{text-shadow:0 0 2px var(--color-sand),0 0 2px var(--color-sand),0 0 3px var(--color-sand),0 0 5px var(--color-sand)}
+.tm-tint .tm-lab{text-shadow:0 0 2px var(--color-sand),0 0 2px var(--color-sand),0 0 3px var(--color-sand),0 0 5px var(--color-sand)}
 .tm-exp .tm-home-dot{background:var(--color-route);box-shadow:0 0 0 3px var(--color-sand),0 0 0 4.5px var(--color-route)}
 .tm-exp .tm-lab b{letter-spacing:.04em}
 .tm-home{width:12px;height:12px;pointer-events:none}
@@ -303,6 +305,16 @@
 .xdest-meta{display:flex;flex-direction:column;gap:5px;padding:11px 13px 12px;min-width:0}
 .xdest-price{flex:none;padding:3px 9px;border-radius:999px;background:var(--color-sky);color:var(--color-brand);font-size:12.5px;font-weight:600}
 .xfare>summary{cursor:pointer;list-style:none;display:inline-flex}.xfare>summary::-webkit-details-marker{display:none}.xfare[open]>summary{color:#6E6E64}
+.galday{display:grid;grid-template-columns:minmax(0,1fr) 230px}
+.galday:has(.galday-photo){grid-template-columns:240px minmax(0,1fr) 230px}
+.galday-photo{height:100%;min-height:220px}
+.galday-side{border-left:1px solid #E5E7EB}
+.galstep{display:grid;grid-template-columns:44px 11px minmax(0,1fr);column-gap:10px}
+.galstep-rail{position:relative;display:block}
+.galstep-rail::before{content:"";position:absolute;left:2px;top:6px;width:7px;height:7px;border-radius:999px;background:var(--color-brand)}
+.galstep-rail::after{content:"";position:absolute;left:5px;top:16px;bottom:-4px;width:1px;background:#E5E7EB}
+.galstep-rail[data-last="1"]::after{display:none}
+@container (max-width:900px){.galday,.galday:has(.galday-photo){grid-template-columns:minmax(0,1fr)}.galday-photo{min-height:0;aspect-ratio:16/8}.galday-side{border-left:0;border-top:1px solid #E5E7EB}}
 /* Explorar · resultados */
 .xfilters{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .xfilters>*{flex:none}

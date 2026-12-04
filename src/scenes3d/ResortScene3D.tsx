@@ -5,7 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ZONES, type Zone, type ZoneId } from "@/views/explore3d/data";
-import { AtmosCtx, C, Clones, GlowMaterial, Hotspot, Matte, Metal, NightLight, Paint, noise2, pickProps, shoreField, smooth, useShore, type Clone } from "./kit";
+import { AtmosCtx, C, Clones, GlowMaterial, Hotspot, Matte, Metal, NightLight, Paint, noise2, pickProps, shoreField, smooth, useShore, type Clone, type ShoreField } from "./kit";
 import type { Vec3 } from "./poses";
 
 /** Altura del terreno: meseta ajardinada, playa en pendiente y caída suave al mar. */
@@ -135,6 +135,9 @@ function PoolMirror() {
   );
 }
 
+let SHORE: ShoreField | null = null;
+const resortShore = () => (SHORE ??= shoreField([-15, -14, 30, 24], (x, z) => groundY(x, z) / 0.24, 1.9, 160));
+
 interface Props {
   zone: ZoneId;
   pickZone: (z: Zone) => void;
@@ -145,7 +148,7 @@ const zoneById = (id: ZoneId): Zone => ZONES.find((z) => z.id === id) ?? ZONES[0
 export default function ResortScene3D({ zone, pickZone }: Props) {
   const ground = useMemo(groundGeo, []);
   // La playa para el mar: bajío turquesa y espuma que rompe en la orilla.
-  useShore(useMemo(() => shoreField([-15, -14, 30, 24], (x, z) => groundY(x, z) / 0.24, 1.9, 192), []));
+  useShore(resortShore());
   const palm = useMemo(palmGeos, []);
   useEffect(
     () => () => {

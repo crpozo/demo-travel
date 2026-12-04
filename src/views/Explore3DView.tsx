@@ -66,7 +66,7 @@ export default function Explore3DView() {
   const active = useAgencyStore((st) => st.view === "3d");
   const armar = useArmar();
   const scene: SceneKey = isSceneKey(s.ui.scene) ? s.ui.scene : "crucero";
-  const [amb, setAmb] = useState<Amb>("dia");
+  const [amb, setAmb] = useState<Amb>("atardecer");
   /** Encuadre pedido a la cámara; `n` cambia en cada petición para relanzar la transición. */
   const [shot, setShot] = useState<{ pose: CamPose; n: number; snap?: boolean }>({ pose: PRESETS[scene].inicio, n: 0 });
   const [auto, setAuto] = useState(false);
@@ -425,12 +425,12 @@ export default function Explore3DView() {
             <Stepper label="Adultos" value={F.ad} min={1} max={6} onChange={(v) => setF((f) => ({ ...f, ad: v }))} />
             <Stepper label={"Niños"} value={F.ni} min={0} max={4} onChange={(v) => setF((f) => ({ ...f, ni: v }))} />
             {scene === "galapagos" && (
-              <Seg className="mt-1" ariaLabel="Cabina del yate" value={galCab} onChange={setGalCab} options={GAL_CABINS.map(([k, l]) => [k, l.replace("Cabina ", "")] as const)} />
+              <Seg fill className="mt-1" ariaLabel="Cabina del yate" value={galCab} onChange={setGalCab} options={GAL_CABINS.map(([k, l]) => [k, l.replace("Cabina ", "").replace(/^./, (c) => c.toUpperCase())] as const)} />
             )}
             {scene === "resort" && (
-              <Seg className="mt-1" ariaLabel="Tipo de vista" value={view} onChange={setView} options={VIEWS3.map(([k, l]) => [k, l] as const)} />
+              <Seg fill className="mt-1" ariaLabel="Tipo de vista" value={view} onChange={setView} options={VIEWS3.map(([k, l]) => [k, l] as const)} />
             )}
-            {scene === "crucero" && <Seg className="mt-1" ariaLabel="Categoría de cabina" value={cabin} onChange={pickCabin} options={CABINS.map(([k, l]) => [k, l.replace("Suite con balcón", "Balcón")] as const)} />}
+            {scene === "crucero" && <Seg fill className="mt-1" ariaLabel="Categoría de cabina" value={cabin} onChange={pickCabin} options={CABINS.map(([k, l]) => [k, l.replace("Suite con balcón", "Balcón")] as const)} />}
             {scene === "crucero" && (
               <div className="flex gap-3 mt-1" data-cabin-summary={cabin}>
                 {cabinPhotoKey && (

@@ -1,4 +1,4 @@
-/* Fauna y flora de Galápagos en figuras de maqueta: iguanas marinas, lobos marinos, tortugas gigantes,
+/* Fauna y flora de Galápagos en figuras pequeñas, a la medida del yate (nunca más grandes que él): iguanas marinas, lobos marinos, tortugas gigantes,
    piqueros de patas azules, pelícanos en vuelo, tortugas marinas y cactus. Todo procedural. */
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
@@ -24,7 +24,7 @@ const FUR = "#6A5443",
 function Iguana({ s }: { s: Spot }) {
   const crest = useMemo<Clone[]>(() => Array.from({ length: 8 }, (_, i): Clone => ({ p: [-0.16 + i * 0.05, 0.172 - Math.abs(i - 3.5) * 0.006, 0] })), []);
   return (
-    <group position={s.p} rotation-y={-s.a} scale={1.25}>
+    <group position={s.p} rotation-y={-s.a} scale={0.5}>
       <mesh position={[0, 0.09, 0]} rotation-z={HALF} castShadow>
         <capsuleGeometry args={[0.07, 0.22, 6, 12]} />
         <Matte color={SCALE} roughness={0.8} coat={0.1} />
@@ -55,7 +55,7 @@ function Iguana({ s }: { s: Spot }) {
 
 function SeaLion({ s, k = 1 }: { s: Spot; k?: number }) {
   return (
-    <group position={s.p} rotation-y={-s.a} scale={1.3 * k}>
+    <group position={s.p} rotation-y={-s.a} scale={0.55 * k}>
       <mesh position={[0, 0.085, 0]} rotation-z={0.1} scale={[2.4, 0.85, 1]} castShadow>
         <sphereGeometry args={[0.1, 16, 12]} />
         <Matte color={FUR} roughness={0.45} coat={0.7} />
@@ -90,7 +90,7 @@ function SeaLion({ s, k = 1 }: { s: Spot; k?: number }) {
 
 function Tortoise({ s }: { s: Spot }) {
   return (
-    <group position={s.p} rotation-y={-s.a} scale={1.35}>
+    <group position={s.p} rotation-y={-s.a} scale={0.6}>
       <mesh position={[0, 0.07, 0]} scale={[1.18, 0.95, 1]} castShadow>
         <sphereGeometry args={[0.16, 20, 12, 0, Math.PI * 2, 0, HALF]} />
         <Matte color={SHELL} roughness={0.7} coat={0.35} />
@@ -122,7 +122,7 @@ function Tortoise({ s }: { s: Spot }) {
 /** Piquero de patas azules sobre una roca de lava. */
 function Booby({ s }: { s: Spot }) {
   return (
-    <group position={s.p} rotation-y={-s.a} scale={1.3}>
+    <group position={s.p} rotation-y={-s.a} scale={0.5}>
       <mesh position={[0, 0.03, 0]} scale={[1.2, 0.6, 1]} castShadow>
         <dodecahedronGeometry args={[0.14, 0]} />
         <Matte color={ROCK} roughness={0.9} coat={0} />
@@ -157,7 +157,7 @@ function Booby({ s }: { s: Spot }) {
 
 function Pelican() {
   return (
-    <group scale={1.5}>
+    <group scale={0.42}>
       <mesh scale={[1.9, 0.8, 0.9]} castShadow>
         <sphereGeometry args={[0.09, 12, 10]} />
         <Matte color="#7A6F62" roughness={0.8} coat={0} />
@@ -192,7 +192,7 @@ function Pelican() {
 
 function SeaTurtle() {
   return (
-    <group scale={1.4}>
+    <group scale={0.6}>
       <mesh scale={[1.25, 0.38, 1]}>
         <sphereGeometry args={[0.11, 14, 10]} />
         <Matte color="#4E7D69" roughness={0.4} coat={0.8} />
@@ -219,9 +219,9 @@ function SeaTurtle() {
 
 /** Órbitas de los animales que se mueven: [cx, cz, radio, altura, velocidad, fase]. */
 const FLIGHTS: [number, number, number, number, number, number][] = [
-  [1.6, 0.4, 2.6, 2.5, 0.22, 0],
-  [1.6, 0.4, 2.9, 2.75, 0.22, 0.32],
-  [-3.6, 1.2, 2.2, 2.9, -0.18, 2.1],
+  [1.6, 0.4, 2.2, 1.5, 0.22, 0],
+  [1.6, 0.4, 2.4, 1.62, 0.22, 0.22],
+  [-3.6, 1.2, 2, 1.75, -0.18, 2.1],
 ];
 const SWIMS: [number, number, number, number, number, number][] = [
   [-1.2, 3.4, 0.9, 0.05, 0.3, 0],
@@ -257,9 +257,9 @@ export function GalapagosFauna({ spot }: { spot: SpotFinder }) {
       for (let i = 0; i < n; i++) {
         const s = spot(isla, off + (i * 360) / n + ((i * 47) % 23), inset + ((i * 13) % 5) * 0.04),
           [x, y, z] = s.p,
-          k = 0.85 + ((i * 7) % 5) * 0.09;
+          k = (0.85 + ((i * 7) % 5) * 0.09) * 0.6;
         if (i % 3 === 2) {
-          scrub.push({ p: [x, y + 0.04, z], s: [k * 1.3, k * 0.75, k * 1.2], ry: i });
+          scrub.push({ p: [x, y + 0.03, z], s: [k * 1.3, k * 0.75, k * 1.2], ry: i });
           continue;
         }
         trunks.push({ p: [x, y + 0.09 * k, z], s: [k, k, k] });
@@ -278,7 +278,7 @@ export function GalapagosFauna({ spot }: { spot: SpotFinder }) {
     const t = clock.elapsedTime;
     birds.current.forEach((g, i) => {
       if (!g) return;
-      orbit(g, FLIGHTS[i], t, Math.sin(t * 0.7 + i) * 0.12);
+      orbit(g, FLIGHTS[i], t, Math.sin(t * 0.7 + i) * 0.06);
       // Aleteo pausado y planeo, como vuelan los pelícanos.
       const flap = Math.max(0, Math.sin(t * 0.9 + i * 1.7)) * Math.sin(t * 6 + i) * 0.5 + 0.12;
       const l = g.getObjectByName("wingL"),

@@ -4,11 +4,11 @@ import type { MapBounds, MapPoint } from "@/components/map/TravelMap3D";
 import type { CSSVars } from "@/components/ui/primitives";
 import { Dot, MetricStrip, Status } from "@/components/ui/primitives";
 import { Seg } from "@/components/ui/SegmentedControl";
-import { DEST, ORDER, SEM, ST } from "@/data/seed";
+import { DEST, ORDER, PORTFOLIO, SEM, ST } from "@/data/seed";
 import { clientOf, route, sum, tMargin, tTotal } from "@/lib/agency";
 import { fmt, pct0, pct1 } from "@/lib/format";
 import { useAgency } from "@/store/useAgencyStore";
-import { Inbox, Search, X } from "@/components/ui/icons";
+import { Search, X } from "@/components/ui/icons";
 import { ImportDrawer } from "./operations/ImportDrawer";
 import { TripDrawer } from "./operations/TripDrawer";
 import { RequestsPanel } from "./operations/Requests";
@@ -46,6 +46,9 @@ const FILTERS: [Filter, string][] = [
 const PAGE = 60;
 /** Cuenta compacta para el marcador: 1.240 reservas → «1,2k». */
 const compact = (n: number): string => (n < 1000 ? String(n) : (n / 1000).toFixed(n < 10000 ? 1 : 0).replace(".", ",").replace(",0", "") + "k");
+/** Importe abreviado para el mapa: $1,46 M · $386 k · $8.850. */
+const money = (v: number): string => (v >= 1e6 ? "$" + (v / 1e6).toFixed(2).replace(".", ",") + " M" : v >= 1e5 ? "$" + Math.round(v / 1e3) + " k" : fmt(v));
+const miles = (n: number): string => Math.round(n).toLocaleString("es-EC").replace(/,/g, ".");
 const norm = (t: string): string => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 const SCOPES: [MapScope, string][] = [
@@ -130,21 +133,29 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
     marg = sum(active, tMargin),
     tx = s.bankTransactions;
   const groups = new Map<string, typeof matched>();
+  // Sin filtros, el mapa muestra toda la cartera; con estado o búsqueda, solo los expedientes que coinciden.
+  const whole = flt === "all" && !needle;
+  if (whole) Object.keys(PORTFOLIO.byDest).forEach((k) => groups.set(k, []));
   matched.forEach((t) => groups.set(t.destKey, [...(groups.get(t.destKey) || []), t]));
+  const base = Object.values(PORTFOLIO.byDest),
+    baseN = sum(base, (b) => b[0]),
+    baseSell = sum(base, (b) => b[0] * b[1]);
   const points: MapPoint[] = [...groups].map(([k, g]) => {
-    const d = DEST[k];
-    // El aro del marcador toma el estado más frecuente del destino.
-    const top = ORDER.map((st) => [st, g.filter((t) => t.status === st).length] as const).reduce((m, x) => (x[1] > m[1] ? x : m))[0];
+    const d = DEST[k],
+      [bn, bv] = (whole && PORTFOLIO.byDest[k]) || [0, 0],
+      n = g.length + bn;
+    // El aro del marcador toma el estado más frecuente del destino (en cartera, emitido).
+    const top = bn ? "ticketed" : ORDER.map((st) => [st, g.filter((t) => t.status === st).length] as const).reduce((m, x) => (x[1] > m[1] ? x : m))[0];
     return {
       id: k,
       lngLat: [d.lng, d.lat],
-      badge: compact(g.length),
+      badge: compact(n),
       label: d.c,
-      sub: fmt(sum(g, tTotal)),
+      sub: money(sum(g, tTotal) + bn * bv),
       side: CODE_SIDE[k] || "top",
       color: top === "lead" ? "#6E6E64" : SEM[ST[top][1]],
-      weight: g.length,
-      ariaLabel: `${d.n}: ${g.length} ${g.length === 1 ? "reserva" : "reservas"}`,
+      weight: n,
+      ariaLabel: `${d.n}: ${n} ${n === 1 ? "reserva" : "reservas"}`,
     };
   });
   const destOf = (pnr: string | null): string | null => (pnr && s.trips.find((t) => t.pnr === pnr)?.destKey) || null;
@@ -164,32 +175,20 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
     <div>
       <MetricStrip
         items={[
-          { n: s.trips.length, l: "Viajes" },
-          { n: sell, f: fmt, l: "Valor de venta en cartera" },
-          { n: (marg / sell) * 100, f: pct1, l: "Margen promedio" },
-          { n: (tx.filter((t) => t.status === "auto").length / tx.length) * 100, f: pct0, l: "Movimientos conciliados" },
-          { n: s.trips.filter((t) => t.status === "lead").length, l: "Leads abiertos" },
+          { n: baseN + s.trips.length, f: miles, l: "Reservas vigentes" },
+          { n: baseSell + sell, f: money, l: "Valor de venta en cartera" },
+          { n: ((baseSell * PORTFOLIO.marginPct) / 100 + marg) / (baseSell + sell) * 100, f: pct1, l: "Margen promedio" },
+          { n: ((PORTFOLIO.bank[0] + tx.filter((t) => t.status === "auto").length) / (PORTFOLIO.bank[1] + tx.length)) * 100, f: pct0, l: "Movimientos conciliados" },
+          { n: PORTFOLIO.leads + s.trips.filter((t) => t.status === "lead").length, l: "Leads abiertos" },
         ]}
       />
       <div className="p-6 md:p-8">
-        <div className="flex justify-end mb-3">
-          <button
-            className="b2"
-            onClick={() => {
-              setOpen(null);
-              setImp(true);
-            }}
-          >
-            <Inbox size={14} />
-            Importar PNR / Correo
-          </button>
-        </div>
         <RequestsPanel onOpen={pick} />
         <div data-tour="dashboard" className="split sf bd rounded-lg overflow-hidden">
           <div className="flex flex-col min-h-0 split-l">
             <div className="px-4 py-3 bb flex flex-wrap items-center justify-between gap-x-3 gap-y-2 shrink-0">
               <span className="text-sm font-semibold whitespace-nowrap">
-                {"Viajes "}
+                {"En gestión hoy "}
                 {/* Mismo total del store que la cifra superior; con filtro se muestra "n de total". */}
                 <span className="tn mut font-normal">{trips.length === s.trips.length ? s.trips.length : `${trips.length} de ${s.trips.length}`}</span>
               </span>
@@ -218,7 +217,7 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
               </div>
             </div>
             <ul className="stg flex-1 min-h-0 overflow-y-auto scr dv" onMouseLeave={() => setHoverS(null)}>
-              {trips.length === 0 && <li className="px-4 py-6 text-sm mut">Sin viajes con estos filtros.</li>}
+              {trips.length === 0 && <li className="px-4 py-6 text-sm mut">{dst ? `Ningún expediente de ${DEST[dst].n} necesita gestión hoy.` : "Sin expedientes con estos filtros."}</li>}
               {trips.slice(0, cap).map((t, ix) => {
                 const c = clientOf(s, t.clientId),
                   tot = tTotal(t),

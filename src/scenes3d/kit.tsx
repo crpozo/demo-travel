@@ -40,14 +40,14 @@ export function shoreField(box: [number, number, number, number], dist: (x: numb
   return { tex, box };
 }
 
-/** Entrega la costa de la escena al océano mientras la escena está montada. `field` debe ser estable. */
+/** Entrega la costa de la escena al océano mientras la escena está montada. `field` se hornea una sola
+    vez por escena (caché de módulo) para que volver a la pestaña no repita el cálculo. */
 export function useShore(field: ShoreField) {
   const ctx = useContext(ShoreCtx);
   useEffect(() => {
     ctx.current = field;
     return () => {
       if (ctx.current === field) ctx.current = null;
-      field.tex.dispose();
     };
   }, [ctx, field]);
 }

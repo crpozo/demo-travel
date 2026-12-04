@@ -509,9 +509,10 @@ export default function TravelMap3D({ points, activeId, hoverId = null, onPick, 
         setDrawn(true);
         const { points: pts, activeId: a, hoverId: h } = live.current;
         m.addSource("tm-routes", { type: "geojson", data: routes(pts, a, h) });
-        if (expedition) {
-          // Papel de bitácora: tierra en arena y mar apagado, sin tocar rótulos ni fronteras del estilo.
-          el.classList.add("tm-exp");
+        if (expedition) el.classList.add("tm-exp");
+        {
+          // Mapa con color en toda la app: tierra en arena y mar azul, sin tocar rótulos ni fronteras del estilo.
+          el.classList.add("tm-tint");
           try {
             m.getStyle().layers.forEach((l) => {
               if (l.type === "background") m.setPaintProperty(l.id, "background-color", SAND);

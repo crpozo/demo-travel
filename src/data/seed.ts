@@ -44,6 +44,16 @@ const TRIPS0: Trip[] = [
     { pnr: "MV-0438", clientId: "sofia", origin: "UIO", destKey: "galapagos", status: "quoted", departs: "2027-03-20", pax: 2, seller: "gabriela", lineItems: [li("vuelo", "UIO → GPS · 2 pax", "LATAM", 980, 1120), li("crucero", "Yate Anahí · 5 noches, cabina doble", "Yate Anahí", 6200, 7100, "undercut"), li("tasa", "Ingreso al Parque Nacional y TCT", "Parque Nacional Galápagos", 480, 480), li("seguro", "Seguro de viaje", "Assist Card", 96, 150)] },
     { pnr: "MV-0442", clientId: "santiago", origin: "UIO", destKey: "cancun", status: "lead", departs: null, pax: 2, seller: "esteban", lineItems: [] },
 ];
+/** Cartera de la agencia además de los expedientes que la demo abre uno a uno: reservas vigentes
+    por destino con su valor medio, para que cifras y mapa tengan la escala de una agencia grande. */
+export const PORTFOLIO = {
+  byDest: { cancun: [612, 2380], crucero: [418, 3150], puntacana: [386, 2240], orlando: [298, 2460], galapagos: [274, 3980], madrid: [241, 3320], dubai: [163, 4650], italia: [128, 4180], grecia: [96, 4420], japon: [41, 5900], bali: [25, 5350] } as Record<string, [reservas: number, valorMedio: number]>,
+  marginPct: 12.6,
+  leads: 312,
+  /** Movimientos bancarios del mes: [conciliados solos, total]. */
+  bank: [1846, 1921] as [number, number],
+};
+
 /** Solicitudes de ejemplo que ya esperan revisión al abrir el Panel Agencia. */
 const seedRequest = (pnr: string, at: string, r: Pick<BookingRequest, "mes" | "noches" | "stay" | "flight" | "extras" | "max" | "decision">): BookingRequest => {
   const t = TRIPS0.find((x) => x.pnr === pnr) ?? TRIPS0[0];

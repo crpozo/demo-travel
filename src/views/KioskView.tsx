@@ -11,7 +11,7 @@ import { Check, Monitor, Plane } from "@/components/ui/icons";
 import { Dot, Status } from "@/components/ui/primitives";
 import { Seg } from "@/components/ui/SegmentedControl";
 import { SplitFlap } from "@/components/ui/SplitFlapText";
-import { FLIGHTS, FLIGHT_KEYS, PASSENGER, SERVICES, type FlightKey, type KioskService } from "./kiosk/data";
+import { FLIGHTS, FLIGHT_KEYS, PASSENGER, SERVICES, voiceClip, type FlightKey, type KioskService } from "./kiosk/data";
 import { Assistant, Equalizer, FaceMesh } from "./kiosk/Holo";
 import { QR } from "./kiosk/QR";
 
@@ -58,6 +58,13 @@ export function KioskView() {
   const recRef = useRef<SpeechRec | null>(null);
   const timers = useRef<number[]>([]);
 
+  /** Voz grabada de la asistente y su interruptor. */
+  const voice = useRef<HTMLAudioElement | null>(null);
+  const [sound, setSound] = useState(true);
+  const toggleSound = () => {
+    voice.current?.pause();
+    setSound((v) => !v);
+  };
   const later = (fn: () => void, ms: number) => {
     timers.current.push(window.setTimeout(fn, ms));
   };
@@ -74,27 +81,37 @@ export function KioskView() {
       ts.forEach(clearTimeout);
       streamRef.current?.getTracks().forEach((t) => t.stop());
       recRef.current?.stop();
+      voice.current?.pause();
     };
   }, []);
 
   const F = FLIGHTS[fk];
   /** La asistente "habla": ecualizador activo mientras dura la frase. */
-  const say = (t: string) => {
+  const say = (t: string, clip?: string) => {
     setLine(t);
     setTalk(true);
-    later(() => setTalk(false), Math.min(3200, 900 + t.length * 30));
+    voice.current?.pause();
+    voice.current = null;
+    const quiet = () => later(() => setTalk(false), Math.min(3200, 900 + t.length * 30));
+    if (!clip || !sound) return quiet();
+    // Voz grabada: el ecualizador se mueve mientras suena; si el audio no puede reproducirse, sigue en silencio.
+    const a = new Audio(voiceClip(clip));
+    voice.current = a;
+    a.onended = () => voice.current === a && setTalk(false);
+    a.onerror = quiet;
+    a.play().catch(quiet);
   };
 
   const pickFlight = (k: FlightKey) => {
     setFk(k);
-    if (phase === "ready") say(FLIGHTS[k].say);
+    if (phase === "ready") say(FLIGHTS[k].say, "vuelo-" + k);
   };
 
   const identify = () => {
     dispatch({ type: "KIOSK_FACE", clientId: PASSENGER.id, name: PASSENGER.name });
     stopCam();
     setPhase("ready");
-    say(`Hola, ${PASSENGER.name.split(" ")[0]}. ${F.say}`);
+    say(`Hola, ${PASSENGER.name.split(" ")[0]}. ${F.say}`, "hola-" + fk);
   };
   const scan = () => {
     setPhase("scan");
@@ -130,7 +147,7 @@ export function KioskView() {
     dispatch({ type: "KIOSK_SALE", sale: x, trip: trip && { ...trip, lineItems: [] } });
     setSale(x);
     setPhase("done");
-    say(sv.done);
+    say(sv.done, "ok-" + sv.id);
     toast(sv.amount ? `${sv.item}: ${fmt(sv.amount)} pagado con Enlace de pago seguro.` : "Listo: un asesor te enviará tu cotización por WhatsApp.");
   };
 
@@ -151,7 +168,7 @@ export function KioskView() {
       const t = e.results[0]?.[0]?.transcript || "";
       const sv = SERVICES.find((x) => x.re.test(t));
       if (sv) buy(sv, "voz");
-      else say(`Escuché “${t}”. Puedo darte la Sala VIP, cambiarte a ventana o cotizarte un crucero.`);
+      else say(`Escuché “${t}”. Puedo darte la Sala VIP, un taxi, datos móviles, seguro, una maleta más, un tour o cotizarte un crucero.`);
     };
     r.onend = () => setListening(false);
     r.onerror = () => setListening(false);
@@ -261,21 +278,26 @@ export function KioskView() {
                 {phase === "ready" && (
                   <div className="px-3.5 py-2.5 flex flex-col gap-1.5 shrink-0">
                     <div className="flex items-center justify-between">
-                      <span className="lbl">Dime qué necesitas o toca una opción</span>
-                      <button className={"text-xs font-medium rounded-full px-2 py-0.5 bd " + (listening ? "inkbg" : "sf hv")} onClick={listen} aria-pressed={listening}>
-                        {listening ? "Escuchando…" : "Hablar"}
-                      </button>
+                      <span className="lbl">Pide o toca una opción</span>
+                      <span className="flex gap-1.5">
+                        <button className={"text-xs font-medium rounded-full px-2 py-0.5 bd " + (sound ? "sf hv" : "sb mut")} onClick={toggleSound} aria-pressed={sound}>
+                          {sound ? "Voz activada" : "Voz en silencio"}
+                        </button>
+                        <button className={"text-xs font-medium rounded-full px-2 py-0.5 bd " + (listening ? "inkbg" : "sf hv")} onClick={listen} aria-pressed={listening}>
+                          {listening ? "Escuchando…" : "Hablar"}
+                        </button>
+                      </span>
                     </div>
-                    {SERVICES.map((sv) => (
-                      <button key={sv.id} className={"flex items-center justify-between gap-2 rounded-md px-3 py-2 text-sm text-left " + (sv.id === F.pick ? "inkbg" : "bd sf hv")} onClick={() => buy(sv, "pantalla")}>
-                        <span className="truncate">
-                          {"“"}
-                          {sv.label}
-                          {"”"}
-                        </span>
-                        <span className="nm text-xs shrink-0">{sv.amount ? fmt(sv.amount) : "Sin costo"}</span>
-                      </button>
-                    ))}
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {SERVICES.map((sv) => (
+                        <button key={sv.id} className={"flex items-center justify-between gap-1.5 rounded-md px-2.5 py-1.5 text-xs text-left min-w-0 " + (sv.id === F.pick ? "b1" : "bd sf hv")} style={{ fontWeight: 500 }} onClick={() => buy(sv, "pantalla")}>
+                          <span className="truncate">{sv.label}</span>
+                          <span className="nm shrink-0" style={{ fontSize: 11 }}>
+                            {sv.amount ? fmt(sv.amount) : "Gratis"}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
                 {phase === "done" && sale && (
@@ -320,7 +342,7 @@ export function KioskView() {
       <aside className="bl min-h-0 flex flex-col">
         <div className="px-5 py-3 bb flex flex-col gap-2 shrink-0">
           <span className="lbl">Estado del vuelo</span>
-          <Seg value={fk} onChange={pickFlight} options={FLIGHT_KEYS.map((k) => [k, FLIGHTS[k].tab] as const)} ariaLabel="Estado del vuelo" buttonStyle={{ padding: "5px 9px" }} />
+          <Seg fill value={fk} onChange={pickFlight} options={FLIGHT_KEYS.map((k) => [k, FLIGHTS[k].tab] as const)} ariaLabel="Estado del vuelo" buttonStyle={{ padding: "5px 9px" }} />
         </div>
         <div className="px-5 py-3 bb shrink-0">
           <h2 className="text-sm font-semibold">Tus compras en el tótem</h2>
