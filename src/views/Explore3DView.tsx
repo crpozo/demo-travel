@@ -8,7 +8,7 @@ import { li, sum } from "@/lib/agency";
 import { fmt, reducedMotion } from "@/lib/format";
 import { useAgency, useAgencyStore } from "@/store/useAgencyStore";
 import { AN } from "@/components/ui/AnimatedNumber";
-import { Check, MessageSquare } from "@/components/ui/icons";
+import { ArrowLeft, Check, MessageSquare } from "@/components/ui/icons";
 import { Stepper } from "@/components/ui/primitives";
 import { Seg } from "@/components/ui/SegmentedControl";
 import { CRUISE_ENTRY_FROM, EXPLODED_ISO, EXPLODED_POSE, PRESETS, ZONE_POSE, cabinPose, deckPose, deckY, galStopPose, type CamPose } from "@/scenes3d/poses";
@@ -305,7 +305,11 @@ export default function Explore3DView() {
       setPlaying(false);
       return;
     }
-    const t = window.setTimeout(() => setDay(day + 1), 750);
+    // La cámara va de isla en isla: siempre encuadra la parada a la que navega el yate.
+    const t = window.setTimeout(() => {
+      setDay(day + 1);
+      setShot((c) => ({ pose: galStopPose(day + 1), n: c.n + 1 }));
+    }, 750);
     return () => window.clearTimeout(t);
   }, [playing, arrived, day]);
   const jump = (i: number) => {
@@ -323,6 +327,7 @@ export default function Explore3DView() {
       focus(galStopPose(0));
     }
     setAuto(false);
+    if (day < LAST_DAY) focus(galStopPose(day));
     setPlaying(true);
   };
 
@@ -353,7 +358,7 @@ export default function Explore3DView() {
     <div ref={setStage} data-shared="foto" className={"s3d amb-" + amb + (quiet ? " quiet" : "")} aria-label={`Maqueta 3D de ${SCENES[scene].n}. Arrastra para girar.`} role="application">
       <Suspense fallback={<div className="absolute inset-0 flex items-center justify-center text-sm mut">Preparando la maqueta 3D…</div>}>
         <TravelCanvas3D amb={amb} pose={shot.pose} poseKey={shot.n} snap={!!shot.snap} autoRotate={auto} active={active && onScreen} sea={scene === "crucero" ? "caribe" : "turquesa"} readyKey={intro ? intro.id : 0} onReady={setReady} onSettle={settled}>
-          {scene === "crucero" ? <CruiseScene3D deck={deck} cabin={cabin} addons={addons} exploded={exploded} reveal={reveal} pickDeck={pickDeck} pickCabin={pickCabin} /> : scene === "galapagos" ? <GalapagosScene3D day={day} jump={jump} onArrive={setArrived} follow={playing} /> : <ResortScene3D zone={zone} pickZone={pickZone} />}
+          {scene === "crucero" ? <CruiseScene3D deck={deck} cabin={cabin} addons={addons} exploded={exploded} reveal={reveal} pickDeck={pickDeck} pickCabin={pickCabin} /> : scene === "galapagos" ? <GalapagosScene3D day={day} jump={jump} onArrive={setArrived} /> : <ResortScene3D zone={zone} pickZone={pickZone} />}
         </TravelCanvas3D>
       </Suspense>
       <div className="absolute text-xs px-2 py-1 rounded hint3d" style={{ left: 12, bottom: 12, pointerEvents: "none" }}>
@@ -364,6 +369,20 @@ export default function Explore3DView() {
         <div className="absolute text-xs px-2 py-1 rounded hint3d" role="status" style={{ left: 12, bottom: 12, zIndex: 26, pointerEvents: "none" }}>
           Preparando la maqueta 3D…
         </div>
+      )}
+      {scene === "crucero" && (exploded || reveal !== null) && (
+        <button
+          className="b2 absolute"
+          style={{ left: 12, top: 12, zIndex: 26 }}
+          onClick={() => {
+            setExploded(false);
+            setReveal(null);
+            focus(PRESETS.crucero.inicio);
+          }}
+        >
+          <ArrowLeft size={14} />
+          Ver barco completo
+        </button>
       )}
       {scene === "crucero" && (
         <button

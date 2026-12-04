@@ -395,7 +395,8 @@ function fade(g: THREE.Object3D, f: number) {
 }
 
 /** Opacidad de las cubiertas que no se están inspeccionando. */
-const DIM = 0.2;
+// Sin atenuar: volver transparentes cubiertas enteras hacía parpadear la maqueta al cambiar de opción.
+const DIM = 1;
 /** Espera entre la etiqueta de la cubierta y las categorías de cabina. */
 const CATS_MS = 900;
 
