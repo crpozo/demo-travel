@@ -15,7 +15,7 @@ export type PresetKey = "inicio" | "iso" | "top";
 
 export const PRESETS: Record<SceneKey, Record<PresetKey, CamPose>> = {
   crucero: {
-    inicio: { pos: [8.6, 6.2, 13.4], target: [0, 1.2, 0] },
+    inicio: { pos: [6.3, 3.9, 9.5], target: [0.25, 1.1, 0] },
     iso: { pos: [13.2, 11.6, 13.2], target: [0, 1.3, 0] },
     top: { pos: [0.01, 23, 0.02], target: [0, 1, 0] },
   },
@@ -37,27 +37,31 @@ const DECK_BASE: Record<DeckId, number> = { 0: 0, 6: 0.85, 9: 1.35, 12: 1.85 };
 /** Elevación extra al separar las cubiertas. */
 const DECK_LIFT: Record<DeckId, number> = { 0: 0, 6: 0.75, 9: 1.75, 12: 2.75 };
 
-export const deckY = (id: DeckId, exploded: boolean): number => DECK_BASE[id] + (exploded ? DECK_LIFT[id] : 0);
+/** Al inspeccionar una cubierta con el barco armado, solo suben las que la tapan. */
+const REVEAL_LIFT = 1.5;
 
-export function deckPose(id: DeckId, exploded: boolean): CamPose {
-  const y = deckY(id, exploded);
+/** Altura de una cubierta: todas separadas (`exploded`) o solo las que tapan a `reveal`. */
+export const deckY = (id: DeckId, exploded: boolean, reveal: DeckId | null = null): number => DECK_BASE[id] + (exploded ? DECK_LIFT[id] : reveal !== null && reveal !== 0 && id > reveal ? REVEAL_LIFT : 0);
+
+export function deckPose(id: DeckId, exploded: boolean, reveal: DeckId | null = null): CamPose {
+  const y = deckY(id, exploded, reveal);
+  if (id === 9 && !exploded) return { pos: [-6.4, y + 4.9, 8.4], target: [-1.3, y + 0.15, 0] };
   if (id === 12) return { pos: [-5.6, y + 6.2, 9.6], target: [-0.6, y + 0.1, 0] };
   if (id === 9) return { pos: [-7.6, y + 5.6, 9.8], target: [-1, y + 0.1, 0] };
   if (id === 6) return { pos: [7.4, y + 6, 10.6], target: [0, y + 0.1, 0] };
   return { pos: [3, 3.4, 15.5], target: [0, 0.8, 0] };
 }
 
-export function cabinPose(k: CabinKey): CamPose {
-  const y = deckY(9, true);
+export function cabinPose(k: CabinKey, y: number = deckY(9, true)): CamPose {
   if (k === "interior") return { pos: [-2, y + 6, 4.2], target: [-1.8, y, 0] };
   if (k === "vista") return { pos: [-8.5, y + 3.4, 5.6], target: [-3.8, y, 0.2] };
   return { pos: [3.4, y + 3.2, 6.4], target: [-0.6, y, 0.3] };
 }
 
 /** Cámara general con las cubiertas separadas: encuadra hasta la chimenea de la cubierta 12. */
-export const EXPLODED_POSE: CamPose = { pos: [11.5, 8.2, 17], target: [0.4, 2.7, 0] };
-/** Final de la entrada desde Explorar: la cubierta 9 al centro, con sus cabinas y las otras cubiertas sin taparse. */
-export const DECK9_ENTRY: CamPose = { pos: [7.2, 8.6, 11.8], target: [-0.4, 3.1, 0.2] };
+export const EXPLODED_POSE: CamPose = { pos: [10.2, 7.6, 14.8], target: [0.3, 2.75, 0] };
+/** Punto de partida de la entrada desde Explorar: el barco armado, visto de lejos. */
+export const CRUISE_ENTRY_FROM: CamPose = { pos: [12.5, 7.4, 17.5], target: [0.2, 1.15, 0] };
 /** Isométrica con las cubiertas separadas. */
 export const EXPLODED_ISO: CamPose = { pos: [14.6, 12.2, 14.6], target: [0.4, 2.6, 0] };
 

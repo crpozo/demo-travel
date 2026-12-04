@@ -11,7 +11,9 @@ import { AN } from "@/components/ui/AnimatedNumber";
 import { Check, MessageSquare } from "@/components/ui/icons";
 import { Stepper } from "@/components/ui/primitives";
 import { Seg } from "@/components/ui/SegmentedControl";
-import { DECK9_ENTRY, EXPLODED_ISO, EXPLODED_POSE, PRESETS, ZONE_POSE, cabinPose, deckPose, galStopPose, type CamPose } from "@/scenes3d/poses";
+import { CRUISE_ENTRY_FROM, EXPLODED_ISO, EXPLODED_POSE, PRESETS, ZONE_POSE, cabinPose, deckPose, deckY, galStopPose, type CamPose } from "@/scenes3d/poses";
+import { PEXELS_CATALOG } from "@/services/pexels";
+import { Photo } from "@/components/ui/Photo";
 import { SCENES, explorePkg, type ExploreFilters, type SceneKey } from "@/views/explore/catalog";
 import { cruiseRouteText } from "@/views/explore/cruiseRoute";
 import { useArmar } from "@/views/explore/useArmar";
@@ -29,6 +31,35 @@ const LAST_DAY = GAL_STOPS.length - 1;
 
 /** Elemento que cumple la condición; las claves son uniones cerradas, así que siempre existe. */
 const pick = <T,>(arr: readonly T[], pred: (x: T) => boolean): T => arr.find(pred) ?? arr[0];
+
+/** Foto ilustrativa de cada categoría de cabina; la interior no tiene una adecuada en el catálogo. */
+const CABIN_PHOTO: Record<CabinKey, keyof typeof PEXELS_CATALOG | null> = { interior: null, vista: "cubiertaMar", balcon: "cabinaBalcon" };
+
+/** Separa las etiquetas de la maqueta que se pisan en pantalla: la de menor prioridad sube y alarga su línea. */
+function declutter(stage: HTMLElement) {
+  const items = Array.from(stage.querySelectorAll<HTMLElement>(".pin3d")).flatMap((p) => {
+    const wrap = p.parentElement;
+    if (!wrap) return [];
+    const lift = parseFloat(wrap.style.getPropertyValue("--lift")) || 0,
+      r = p.getBoundingClientRect();
+    if (!r.width) return [];
+    return [{ wrap, lift, x0: r.left, x1: r.right, top: r.top + lift, bottom: r.bottom + lift, on: p.dataset.on === "1" }];
+  });
+  // Primero la etiqueta elegida y las que están más abajo: esas no se mueven.
+  items.sort((a, b) => Number(b.on) - Number(a.on) || b.bottom - a.bottom);
+  const placed: { x0: number; x1: number; top: number; bottom: number }[] = [];
+  for (const it of items) {
+    let lift = 0;
+    for (let n = 0; n < 8; n++) {
+      const hit = placed.find((q) => it.x0 < q.x1 + 6 && it.x1 > q.x0 - 6 && it.top - lift < q.bottom + 4 && it.bottom - lift > q.top - 4);
+      if (!hit) break;
+      lift = it.bottom - hit.top + 6;
+    }
+    lift = Math.min(lift, 160);
+    if (Math.abs(lift - it.lift) > 1.5) it.wrap.style.setProperty("--lift", lift.toFixed(0) + "px");
+    placed.push({ x0: it.x0, x1: it.x1, top: it.top - lift, bottom: it.bottom - lift });
+  }
+}
 
 export default function Explore3DView() {
   const { state: s, dispatch, go } = useAgency();
@@ -51,6 +82,8 @@ export default function Explore3DView() {
   const cabinSeed = s.ui.cabin;
   const [seenCabin, setSeenCabin] = useState<typeof cabinSeed>(undefined);
   const [exploded, setExploded] = useState(false);
+  /** Cubierta en inspección con el barco armado: solo suben las cubiertas que la tapan. */
+  const [reveal, setReveal] = useState<DeckId | null>(null);
   const [deck, setDeck] = useState<DeckId>(9);
   const [cabin, setCabin] = useState<CabinKey>(() => CABINS.find((x) => x[2] === cabinSeed?.h)?.[0] ?? "balcon");
   if (cabinSeed !== seenCabin) {
@@ -81,6 +114,12 @@ export default function Explore3DView() {
       document.removeEventListener("visibilitychange", sync);
     };
   }, [stage]);
+  // Las etiquetas de la maqueta nunca se pisan: se revisan mientras la vista está en pantalla.
+  useEffect(() => {
+    if (!stage || !active || !onScreen) return;
+    const t = window.setInterval(() => declutter(stage), 220);
+    return () => window.clearInterval(t);
+  }, [stage, active, onScreen]);
   const [day, setDay] = useState(0);
   const [arrived, setArrived] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -111,7 +150,8 @@ export default function Explore3DView() {
   const [slow, setSlow] = useState(false);
   const revealing = useRef(false);
   const [revealN, setRevealN] = useState(0);
-  const entryPose = (): { from: CamPose; to: CamPose } => (scene === "crucero" ? { from: EXPLODED_POSE, to: DECK9_ENTRY } : { from: PRESETS[scene].iso, to: PRESETS[scene].inicio });
+  // El crucero entra armado: de una vista lejana al encuadre de tres cuartos.
+  const entryPose = (): { from: CamPose; to: CamPose } => (scene === "crucero" ? { from: CRUISE_ENTRY_FROM, to: PRESETS.crucero.inicio } : { from: PRESETS[scene].iso, to: PRESETS[scene].inicio });
   useEffect(() => {
     if (handId === null) {
       // El traspaso terminó o se canceló: la maqueta queda como siempre.
@@ -132,7 +172,8 @@ export default function Explore3DView() {
     revealing.current = false;
     if (scene === "crucero") {
       setDeck(9);
-      setExploded(true);
+      setExploded(false);
+      setReveal(null);
     }
     setShot((c) => ({ pose: entryPose().from, n: c.n + 1, snap: true }));
     // Solo al llegar un traspaso nuevo; `scene` ya viene fijado por la misma acción.
@@ -248,9 +289,12 @@ export default function Explore3DView() {
       if (was.hotel.perk !== o.hotel.perk) rows.push(["Incluye", was.hotel.perk, o.hotel.perk]);
       delta = { from: fromOpt[1], to: cabinOpt[1], diff: total - wasTotal, rows };
     }
-    return { destKey, baseF, cabinOpt, galOpt, o, pax, noches, rooms, extras, total, config, fare, delta };
+    // Categorías de cabina con su precio por persona, para comparar con la elegida.
+    const cats = scene === "crucero" ? CABINS.map(([k, n, h]) => ({ k, n: n.replace("Suite con balcón", "Balcón"), pp: explorePkg(destKey, baseF, h).pp })) : [];
+    return { destKey, baseF, cabinOpt, galOpt, o, pax, noches, rooms, extras, total, config, fare, delta, cats };
   }, [scene, F, cabin, change, addons, galCab, zone, view]);
-  const { baseF, o, pax, noches, extras, total, config, fare, delta } = priced;
+  const { baseF, o, pax, noches, extras, total, config, fare, delta, cats, cabinOpt } = priced;
+  const cabinPhotoKey = CABIN_PHOTO[cabin];
   const reserve = () => armar({ ...o, items: o.items.concat(extras), tot: total }, { ...baseF, style: scene === "resort" ? "todo" : "boutique" }, s.ui.profile !== undefined ? s.ui.profile : "sofia", extras);
 
   /* ---- Galápagos: recorrido día a día ---- */
@@ -284,10 +328,11 @@ export default function Explore3DView() {
 
   /* ---- selección en la maqueta ---- */
   const pickDeck = (dk: Deck) => {
-    const open = exploded || dk.id === 9;
+    // Con el barco armado solo suben las cubiertas que tapan a la elegida; «Separar cubiertas» sigue siendo manual.
+    const rv = exploded || dk.id === 0 ? null : dk.id;
     setDeck(dk.id);
-    if (dk.id === 9) setExploded(true);
-    focus(deckPose(dk.id, open));
+    setReveal(rv);
+    focus(deckPose(dk.id, exploded, rv));
     const ad = dk.addon;
     if (ad) setAddons((a) => ({ ...a, [ad.id]: true }));
   };
@@ -295,8 +340,8 @@ export default function Explore3DView() {
     if (k !== cabin) setChange({ from: cabin, to: k });
     setCabin(k);
     setDeck(9);
-    setExploded(true);
-    focus(cabinPose(k));
+    setReveal(exploded ? null : 9);
+    focus(cabinPose(k, deckY(9, exploded, 9)));
   };
   const pickZone = (z: Zone) => {
     setZone(z.id);
@@ -308,7 +353,7 @@ export default function Explore3DView() {
     <div ref={setStage} data-shared="foto" className={"s3d amb-" + amb + (quiet ? " quiet" : "")} aria-label={`Maqueta 3D de ${SCENES[scene].n}. Arrastra para girar.`} role="application">
       <Suspense fallback={<div className="absolute inset-0 flex items-center justify-center text-sm mut">Preparando la maqueta 3D…</div>}>
         <TravelCanvas3D amb={amb} pose={shot.pose} poseKey={shot.n} snap={!!shot.snap} autoRotate={auto} active={active && onScreen} sea={scene === "crucero" ? "caribe" : "turquesa"} readyKey={intro ? intro.id : 0} onReady={setReady} onSettle={settled}>
-          {scene === "crucero" ? <CruiseScene3D deck={deck} cabin={cabin} addons={addons} exploded={exploded} pickDeck={pickDeck} pickCabin={pickCabin} /> : scene === "galapagos" ? <GalapagosScene3D day={day} jump={jump} onArrive={setArrived} follow={playing} /> : <ResortScene3D zone={zone} pickZone={pickZone} />}
+          {scene === "crucero" ? <CruiseScene3D deck={deck} cabin={cabin} addons={addons} exploded={exploded} reveal={reveal} pickDeck={pickDeck} pickCabin={pickCabin} /> : scene === "galapagos" ? <GalapagosScene3D day={day} jump={jump} onArrive={setArrived} follow={playing} /> : <ResortScene3D zone={zone} pickZone={pickZone} />}
         </TravelCanvas3D>
       </Suspense>
       <div className="absolute text-xs px-2 py-1 rounded hint3d" style={{ left: 12, bottom: 12, pointerEvents: "none" }}>
@@ -327,6 +372,7 @@ export default function Explore3DView() {
           aria-pressed={exploded}
           onClick={() => {
             setExploded((x) => !x);
+            setReveal(null);
             focus(exploded ? PRESETS.crucero.inicio : EXPLODED_POSE);
           }}
         >
@@ -355,6 +401,7 @@ export default function Explore3DView() {
                   onClick={() => {
                     focus(PRESETS[scene].inicio);
                     setExploded(false);
+                    setReveal(null);
                   }}
                 >
                   Reiniciar
@@ -391,6 +438,36 @@ export default function Explore3DView() {
               <Seg className="mt-1" ariaLabel="Tipo de vista" value={view} onChange={setView} options={VIEWS3.map(([k, l]) => [k, l] as const)} />
             )}
             {scene === "crucero" && <Seg className="mt-1" ariaLabel="Categoría de cabina" value={cabin} onChange={pickCabin} options={CABINS.map(([k, l]) => [k, l.replace("Suite con balcón", "Balcón")] as const)} />}
+            {scene === "crucero" && (
+              <div className="flex gap-3 mt-1" data-cabin-summary={cabin}>
+                {cabinPhotoKey && (
+                  <figure className="shrink-0" style={{ width: 96, margin: 0 }}>
+                    <Photo photo={PEXELS_CATALOG[cabinPhotoKey]} className="aspect-[4/3] rounded-md" zoom={false} />
+                    <figcaption className="mut mt-1" style={{ fontSize: 11 }}>
+                      Imagen ilustrativa
+                    </figcaption>
+                  </figure>
+                )}
+                <div className="min-w-0 flex-1 text-sm">
+                  <div className="font-semibold">{cabinOpt[1]}</div>
+                  <div className="text-xs mut">{o.hotel.perk}</div>
+                  <div className="mt-1">
+                    <span className="tn font-semibold">{fmt(o.pp)}</span>
+                    <span className="text-xs mut"> por persona</span>
+                  </div>
+                  <ul className="mt-1 flex flex-col text-xs mut" aria-label="Diferencia con las otras categorías">
+                    {cats
+                      .filter((c) => c.k !== cabin)
+                      .map((c) => (
+                        <li key={c.k} className="flex justify-between gap-2">
+                          <span>{c.n}</span>
+                          <span className="tn">{(c.pp > o.pp ? "+" : "−") + fmt(Math.abs(c.pp - o.pp)) + " p/p"}</span>
+                        </li>
+                      ))}
+                  </ul>
+                </div>
+              </div>
+            )}
             {scene === "crucero" &&
               ADDON_DECKS.map((dk) => (
                 <label key={dk.id} className="flex items-center justify-between gap-2 text-sm">
