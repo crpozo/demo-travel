@@ -1,6 +1,6 @@
 /* Explorar y Cotizar: buscador dual (por destino o en lenguaje natural), mapa de reserva,
    resultados comparables y paso a Concierge IA o a Explorar en 3D. */
-import { Suspense, lazy, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import type { DestKey } from "@/types/agency";
 import { DEST } from "@/data/seed";
 import { askClaude } from "@/lib/ai";
@@ -8,13 +8,16 @@ import { MESES, durTxt, fmt } from "@/lib/format";
 import { useAgency, useAgencyStore } from "@/store/useAgencyStore";
 import { AN } from "@/components/ui/AnimatedNumber";
 import type { MapPoint } from "@/components/map/TravelMap3D";
-import { Cube, MessageSquare, Search, X } from "@/components/ui/icons";
-import { Status, Stepper } from "@/components/ui/primitives";
+import { ArrowRight, Cube, MessageSquare, Search, X } from "@/components/ui/icons";
+import { Photo } from "@/components/ui/Photo";
+import { catalogPhoto } from "@/services/pexels";
+import { Status } from "@/components/ui/primitives";
 import { AnimatePresence, motion } from "framer-motion";
-import { Pill, SPRING_SOFT, Stagger } from "@/components/ui/motion";
+import { SPRING_SOFT, Stagger } from "@/components/ui/motion";
 import { Seg } from "@/components/ui/SegmentedControl";
 import { EXKEYS, EXPLORE, PROFILES, QUICK, STYLES, explorePkg, parseExplore, type ExploreFilters, type ExplorePkg } from "./explore/catalog";
 import { ComparePanel } from "./explore/ComparePanel";
+import { Hero } from "./explore/Hero";
 import { ResultCard } from "./explore/ResultCard";
 import { go3D, useArmar } from "./explore/useArmar";
 
@@ -23,12 +26,6 @@ const TravelMap3D = lazy(() => import("@/components/map/TravelMap3D"));
 /** Lado de la etiqueta de cada destino para que no se pisen en el Caribe. */
 const LABEL_SIDE: Record<string, MapPoint["side"]> = { cancun: "left", crucero: "top", puntacana: "right", galapagos: "left", madrid: "top", dubai: "left" };
 const shortName = (n: string) => n.replace(" y Riviera Maya", "").replace(" y Abu Dabi", "").replace(" y España", "");
-
-type SearchMode = "dest" | "nl";
-const MODES: [SearchMode, string][] = [
-  ["dest", "Por destino"],
-  ["nl", "En tus propias palabras"],
-];
 
 const scrollToResults = (delay: number) =>
   setTimeout(() => {
@@ -42,7 +39,7 @@ export function ExploreView() {
   const armar = useArmar();
   const [pid, setPid] = useState<string | null>(s.ui.profile !== undefined ? s.ui.profile : "sofia");
   const prof = PROFILES.find((p) => p.id === pid) ?? PROFILES[0];
-  const [mode, setMode] = useState<SearchMode>("nl");
+  const [stage, setStage] = useState<"inicio" | "resultados">("inicio");
   const [text, setText] = useState(QUICK[0]);
   const [F, setF] = useState<ExploreFilters>(() => parseExplore(QUICK[0], { ...PROFILES[0].f, mes: undefined, max: undefined }));
   const [sel, setSel] = useState<DestKey>("crucero");
@@ -51,6 +48,10 @@ export function ExploreView() {
   const [aiTxt, setAiTxt] = useState<string | null>(null);
   const [cmpN, setCmpN] = useState(0);
   const [fitN, setFitN] = useState(0);
+  // El mapa se descarga mientras el viajero lee la portada: al buscar ya está listo.
+  useEffect(() => {
+    void import("@/components/map/TravelMap3D");
+  }, []);
   const set = (p: Partial<ExploreFilters>) => {
     setF((f) => ({ ...f, ...p }));
     setShowCmp(false);
@@ -63,6 +64,25 @@ export function ExploreView() {
     setF((f) => ({ ...f, ...p.f, hint: null }));
     setCmp([]);
     setShowCmp(false);
+  };
+  const toTop = () => document.querySelector("main")?.scrollTo(0, 0);
+  /** Destino elegido directamente (portada, selector o mapa). */
+  const openDest = (k: DestKey) => {
+    setSel(k);
+    setCmp([]);
+    set({ dest: k, tag: null, hint: null });
+    if (stage === "inicio") {
+      setText(DEST[k].n);
+      setStage("resultados");
+      toTop();
+    }
+  };
+  const submit = (t: string) => {
+    run(t.trim() || QUICK[0]);
+    if (stage === "inicio") {
+      setStage("resultados");
+      toTop();
+    }
   };
   const run = (t: string) => {
     const n = parseExplore(t, { ...F, mes: undefined, max: undefined });
@@ -85,11 +105,9 @@ export function ExploreView() {
     return { id: k, lngLat: [DEST[k].lng, DEST[k].lat], label: shortName(DEST[k].n), sub: "desde " + fmt(pp), side: LABEL_SIDE[k] || "right", ariaLabel: `${DEST[k].n}, desde ${fmt(pp)} por persona` };
   });
   /** Clic en el mapa: destino, filtros, tarjeta y listado cambian a la vez. */
-  const pickOnMap = (k: DestKey) => {
-    setSel(k);
-    setCmp([]);
-    set({ dest: k, tag: null, hint: null });
-  };
+  const pickOnMap = openDest;
+  /** La foto de portada sigue al destino que se reconoce en el texto. */
+  const heroDest = parseExplore(text, F).dest || "crucero";
   const toggle = (id: string) => setCmp((c) => (c.includes(id) ? c.filter((x) => x !== id) : c.length >= 3 ? c : [...c, id]));
   const chosen = opts.filter((o) => cmp.includes(o.id));
   const pax = F.ad + F.ni;
@@ -143,13 +161,110 @@ export function ExploreView() {
       </option>
     );
   });
+  const home = (
+    <motion.div key="inicio" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.14 } }} transition={{ duration: 0.2 }}>
+      <Hero text={text} onText={setText} dest={heroDest} F={F} onSubmit={submit} onDest={openDest} />
+    </motion.div>
+  );
+  if (stage === "inicio") return <AnimatePresence mode="wait" initial={false}>{home}</AnimatePresence>;
   return (
-    <div>
-      <div className="w-full max-w-none px-6 pt-4 pb-5 sf bb">
-        <div className="flex flex-wrap items-start justify-end gap-4">
-          <label className="text-xs mut flex items-center gap-2">
-            Viajas como
-            <select className="inp" style={{ width: "auto", padding: "6px 10px", fontSize: 14 }} value={pid || ""} onChange={(e) => pickProfile(e.target.value || null)}>
+    <AnimatePresence mode="wait" initial={false}>
+    <motion.div key="resultados" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.14 } }} transition={SPRING_SOFT}>
+      <div className="w-full max-w-none px-6 py-3 sf bb flex flex-col gap-2.5">
+        <form
+          className="flex flex-wrap items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit(text);
+          }}
+        >
+          <button type="button" className="b2" style={{ padding: 9 }} aria-label="Volver al inicio" title="Volver al inicio" onClick={() => setStage("inicio")}>
+            <ArrowRight size={15} style={{ transform: "rotate(180deg)" }} />
+          </button>
+          <div className="relative flex-1" style={{ minWidth: 160 }}>
+            <span className="absolute mut" style={{ left: 11, top: 11 }}>
+              <Search size={16} />
+            </span>
+            <input className="inp" style={{ paddingLeft: 34 }} value={text} onChange={(e) => setText(e.target.value)} aria-label="Describe tu viaje" placeholder="Ej. playa en julio con dos niños, todo incluido" />
+          </div>
+          <select className="inp" style={{ flex: "0 1 210px", minWidth: 140, width: "auto" }} aria-label="Destino" value={F.dest || ""} onChange={(e) => (e.target.value ? openDest(e.target.value) : set({ dest: null, hint: null }))}>
+            <option value="">Todos los destinos</option>
+            {EXKEYS.map((k) => (
+              <option key={k} value={k}>
+                {DEST[k].n}
+              </option>
+            ))}
+          </select>
+          <button className="b1" type="submit" style={{ padding: "10px 16px" }}>
+            Buscar
+          </button>
+        </form>
+        <div className="xfilters text-sm" role="group" aria-label="Fechas, viajeros, estilo y presupuesto">
+          <label className="xpill">
+            <span className="mut">Mes</span>
+            <select aria-label="Mes" className="bg-transparent text-sm font-medium" value={F.mes || ""} onChange={(e) => set({ mes: e.target.value || undefined })}>
+              <option value="">Mejor época</option>
+              {monthOptions}
+            </select>
+          </label>
+          <span className="xpill" style={{ padding: "2px 4px" }}>
+            <button aria-label="Menos adultos" className="px-1.5 mut hv rounded-full" disabled={F.ad <= 1} onClick={() => set({ ad: F.ad - 1 })}>
+              −
+            </button>
+            <span className="tn" aria-live="polite">
+              {F.ad}
+              {F.ad === 1 ? " adulto" : " adultos"}
+            </span>
+            <button aria-label="Más adultos" className="px-1.5 mut hv rounded-full" disabled={F.ad >= 8} onClick={() => set({ ad: F.ad + 1 })}>
+              +
+            </button>
+          </span>
+          <span className="xpill" style={{ padding: "2px 4px" }}>
+            <button aria-label="Menos niños" className="px-1.5 mut hv rounded-full" disabled={F.ni <= 0} onClick={() => set({ ni: F.ni - 1 })}>
+              −
+            </button>
+            <span className="tn" aria-live="polite">
+              {F.ni}
+              {F.ni === 1 ? " niño" : " niños"}
+            </span>
+            <button aria-label="Más niños" className="px-1.5 mut hv rounded-full" disabled={F.ni >= 4} onClick={() => set({ ni: F.ni + 1 })}>
+              +
+            </button>
+          </span>
+          <Seg ariaLabel="Estilo" value={F.hint ? null : F.style} onChange={(k) => set({ style: k, hint: null })} options={STYLES} buttonStyle={{ padding: "3px 10px" }} />
+          <label className="xpill">
+            <span className="mut">Máx. por persona</span>
+            <span className="tn mut">$</span>
+            <input
+              aria-label="Presupuesto máximo por persona"
+              className="tn bg-transparent font-medium"
+              style={{ width: 62, outline: "none" }}
+              inputMode="numeric"
+              value={F.max || ""}
+              placeholder="sin tope"
+              onChange={(e) => set({ max: +e.target.value.replace(/\D/g, "") || undefined })}
+            />
+          </label>
+          {F.tag && !F.dest && (
+            <span className="xpill sb" style={{ paddingRight: 4 }}>
+              {"Estilo: "}
+              {F.tag}
+              <button aria-label="Quitar estilo de viaje" className="mut hv rounded-full p-0.5" onClick={() => set({ tag: null })}>
+                <X size={12} />
+              </button>
+            </span>
+          )}
+          {F.hint && (
+            <span className="xpill sb" style={{ paddingRight: 4 }}>
+              En yate
+              <button aria-label="Quitar yate" className="mut hv rounded-full p-0.5" onClick={() => set({ hint: null })}>
+                <X size={12} />
+              </button>
+            </span>
+          )}
+          <label className="xpill" style={{ marginLeft: "auto" }}>
+            <span className="mut">Viajas como</span>
+            <select aria-label="Viajas como" className="bg-transparent text-sm font-medium" value={pid || ""} onChange={(e) => pickProfile(e.target.value || null)}>
               {PROFILES.map((p) => (
                 <option key={p.n} value={p.id || ""}>
                   {p.n}
@@ -158,149 +273,8 @@ export function ExploreView() {
             </select>
           </label>
         </div>
-        <div className="mt-5 w-full max-w-none bd rounded-lg overflow-hidden">
-          <div className="flex bb sb">
-            {MODES.map(([k, l]) => (
-              <button key={k} role="tab" aria-selected={mode === k} onClick={() => setMode(k)} className={"relative px-4 py-2.5 text-sm " + (mode === k ? "sf font-semibold ink" : "mut hv")}>
-                {l}
-                {mode === k && <Pill id="x-mode" className="modepill" />}
-              </button>
-            ))}
-          </div>
-          <div className="sf p-4 flex flex-col gap-3">
-            {mode === "nl" ? (
-              <>
-                <form
-                  className="flex gap-2"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    run(text);
-                  }}
-                >
-                  <div className="relative flex-1">
-                    <span className="absolute mut" style={{ left: 11, top: 11 }}>
-                      <Search size={16} />
-                    </span>
-                    <input className="inp" style={{ paddingLeft: 34 }} value={text} onChange={(e) => setText(e.target.value)} aria-label="Describe tu viaje" placeholder="Ej. playa en julio con dos niños, todo incluido" />
-                  </div>
-                  <button className="b1" type="submit">
-                    Buscar
-                  </button>
-                </form>
-                <div className="flex flex-wrap gap-1.5">
-                  {QUICK.map((q) => (
-                    <button key={q} className="b2" style={{ padding: "4px 10px", fontSize: 12.5 }} onClick={() => run(q)}>
-                      {q}
-                    </button>
-                  ))}
-                </div>
-              </>
-            ) : (
-              <div className="flex flex-wrap items-end gap-3">
-                <label className="text-xs mut">
-                  Destino
-                  <select
-                    className="inp mt-1"
-                    style={{ width: 220 }}
-                    value={F.dest || ""}
-                    onChange={(e) => {
-                      set({ dest: e.target.value || null, tag: null, hint: null });
-                      if (e.target.value) setSel(e.target.value);
-                    }}
-                  >
-                    <option value="">Todos los destinos</option>
-                    {EXKEYS.map((k) => (
-                      <option key={k} value={k}>
-                        {DEST[k].n}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="text-xs mut">
-                  Mes
-                  <select className="inp mt-1" style={{ width: 150 }} value={F.mes || ""} onChange={(e) => set({ mes: e.target.value || undefined })}>
-                    <option value="">Mejor época</option>
-                    {monthOptions}
-                  </select>
-                </label>
-              </div>
-            )}
-            <div className="flex flex-wrap items-center gap-2 text-sm" aria-label="Filtros">
-              <span className="text-xs mut">Filtros</span>
-              {F.dest && (
-                <span className="inline-flex items-center gap-1.5 bd rounded-full pl-2.5 pr-1 py-0.5 sb">
-                  {DEST[F.dest].n}
-                  <button aria-label="Quitar destino" className="mut hv rounded-full p-0.5" onClick={() => set({ dest: null, hint: null })}>
-                    <X size={12} />
-                  </button>
-                </span>
-              )}
-              {F.tag && !F.dest && (
-                <span className="inline-flex items-center gap-1.5 bd rounded-full pl-2.5 pr-1 py-0.5 sb">
-                  {"Estilo: "}
-                  {F.tag}
-                  <button aria-label="Quitar estilo de viaje" className="mut hv rounded-full p-0.5" onClick={() => set({ tag: null })}>
-                    <X size={12} />
-                  </button>
-                </span>
-              )}
-              <label className="inline-flex items-center gap-1.5 bd rounded-full px-2.5 py-0.5 sf">
-                Mes
-                <select aria-label="Mes" className="bg-transparent text-sm font-medium" value={F.mes || ""} onChange={(e) => set({ mes: e.target.value || undefined })}>
-                  <option value="">Mejor época</option>
-                  {monthOptions}
-                </select>
-              </label>
-              <span className="inline-flex items-center gap-1 bd rounded-full px-1 py-0.5 sf">
-                <button aria-label="Menos adultos" className="px-1.5 mut hv rounded-full" disabled={F.ad <= 1} onClick={() => set({ ad: F.ad - 1 })}>
-                  −
-                </button>
-                <span className="tn">
-                  {F.ad}
-                  {" adultos"}
-                </span>
-                <button aria-label="Más adultos" className="px-1.5 mut hv rounded-full" disabled={F.ad >= 8} onClick={() => set({ ad: F.ad + 1 })}>
-                  +
-                </button>
-              </span>
-              <span className="inline-flex items-center gap-1 bd rounded-full px-1 py-0.5 sf">
-                <button aria-label="Menos niños" className="px-1.5 mut hv rounded-full" disabled={F.ni <= 0} onClick={() => set({ ni: F.ni - 1 })}>
-                  −
-                </button>
-                <span className="tn">
-                  {F.ni}
-                  {" niños"}
-                </span>
-                <button aria-label="Más niños" className="px-1.5 mut hv rounded-full" disabled={F.ni >= 4} onClick={() => set({ ni: F.ni + 1 })}>
-                  +
-                </button>
-              </span>
-              <Seg ariaLabel="Estilo" value={F.hint ? null : F.style} onChange={(k) => set({ style: k, hint: null })} options={STYLES} buttonStyle={{ padding: "3px 10px" }} />
-              {F.hint && (
-                <span className="inline-flex items-center gap-1.5 bd rounded-full pl-2.5 pr-1 py-0.5 sb">
-                  En yate
-                  <button aria-label="Quitar yate" className="mut hv rounded-full p-0.5" onClick={() => set({ hint: null })}>
-                    <X size={12} />
-                  </button>
-                </span>
-              )}
-              <label className="inline-flex items-center gap-1.5 bd rounded-full px-2.5 py-0.5 sf">
-                Máx. por persona
-                <input
-                  aria-label="Presupuesto máximo por persona"
-                  className="tn bg-transparent font-medium"
-                  style={{ width: 64, outline: "none" }}
-                  inputMode="numeric"
-                  value={F.max || ""}
-                  placeholder="sin tope"
-                  onChange={(e) => set({ max: +e.target.value.replace(/\D/g, "") || undefined })}
-                />
-              </label>
-            </div>
-          </div>
-        </div>
       </div>
-      <div className="w-full max-w-none px-6 py-6 flex flex-col gap-6">
+      <div className="w-full max-w-none px-6 py-5 flex flex-col gap-6">
         <div data-tour="explorar" className="xsplit sf bd rounded-lg overflow-hidden">
           <div className="xmap">
             <Suspense fallback={null}>
@@ -310,74 +284,69 @@ export function ExploreView() {
               Ver todos los destinos
             </button>
           </div>
-          <div key={sel} className="vin flex flex-col p-5 gap-4 xside">
-            <div>
-              <div className="lbl">
-                {"Desde Quito · "}
-                {cur.flight.esc ? cur.flight.esc + " escala" : "vuelo directo"}
-                {" · "}
-                <span className="tn">{durTxt(cur.flight.dur)}</span>
-              </div>
-              <h2 className="ed text-2xl mt-1">{DEST[sel].n}</h2>
-              <p className="text-sm mut mt-1">{E.blurb}</p>
-            </div>
-            <dl className="grid grid-cols-3 bd rounded-md text-sm" style={{ gap: 1, background: "#E5E7EB" }}>
-              {[
-                ["Mejor época", E.season],
-                ["Clima promedio", E.clima],
-                ["Duración sugerida", E.dias],
-              ].map(([l, v]) => (
-                <div key={l} className="sf px-3 py-2">
-                  <dt className="text-xs mut">{l}</dt>
-                  <dd className="font-medium mt-0.5">{v}</dd>
+          <div className="xside flex flex-col min-w-0">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div key={sel} className="flex flex-col flex-1" initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}>
+                <Photo photo={catalogPhoto(sel, cur.hotel.n)} className="aspect-[16/7]" zoom={false}>
+                  <span className="absolute left-3 bottom-3 nm text-xs rounded px-2 py-1" style={{ background: "#FFFFFF", boxShadow: "0 1px 2px rgba(20,20,15,.14)" }}>
+                    {"UIO → " + DEST[sel].c}
+                    {" · "}
+                    {cur.flight.esc ? cur.flight.esc + " escala" : "directo"}
+                    {" · "}
+                    {durTxt(cur.flight.dur)}
+                  </span>
+                </Photo>
+                <div className="flex flex-col gap-3.5 p-5 flex-1">
+                  <div>
+                    <h2 className="ed text-2xl">{DEST[sel].n}</h2>
+                    <p className="text-sm mut mt-1">{E.blurb}</p>
+                  </div>
+                  <dl className="xfacts grid grid-cols-3 bd rounded-md text-sm" style={{ gap: 1, background: "#E5E7EB" }}>
+                    {[
+                      ["Mejor época", E.season],
+                      ["Clima promedio", E.clima],
+                      ["Duración sugerida", E.dias],
+                    ].map(([l, v]) => (
+                      <div key={l} className="sf px-3 py-2">
+                        <dt className="text-xs mut">{l}</dt>
+                        <dd className="font-medium mt-0.5">{v}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <div className="flex flex-wrap items-end justify-between gap-3 mt-auto">
+                    <div>
+                      <div className="text-xs mut">Desde, por persona</div>
+                      <div className="text-3xl font-semibold" style={{ letterSpacing: "-.02em" }}>
+                        <AN v={cur.pp} f={fmt} />
+                      </div>
+                      <div className="text-xs mut">
+                        <AN v={cur.tot} f={fmt} />
+                        {" en total · "}
+                        <span className="tn">{pax}</span>
+                        {pax === 1 ? " viajero · " : " viajeros · "}
+                        {cur.hotel.n}
+                      </div>
+                    </div>
+                    <div className="flex flex-col items-end gap-1">
+                      {cur.inSeason ? <Status k="ok">Mejor época</Status> : <Status k="warn">Fuera de temporada alta</Status>}
+                      {cur.over && <Status k="warn">Sobre tu tope</Status>}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {E.scene && (
+                      <button className="b2 justify-center" style={{ flex: "1 1 170px" }} onClick={() => go3D(dispatch, go, sel, F)}>
+                        <Cube size={14} />
+                        Explorar en 3D
+                      </button>
+                    )}
+                    <button className="b1 justify-center" style={{ flex: "1 1 170px" }} onClick={() => armar(cur, F, pid)}>
+                      <MessageSquare size={14} />
+                      Armar con Concierge IA
+                    </button>
+                  </div>
                 </div>
-              ))}
-            </dl>
-            <div className="flex flex-col gap-2">
-              <Stepper label="Adultos" value={F.ad} min={1} max={8} onChange={(v) => set({ ad: v })} />
-              <Stepper label="Niños" value={F.ni} min={0} max={4} onChange={(v) => set({ ni: v })} />
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-sm">Estilo</span>
-                <Seg ariaLabel="Estilo del viaje" value={F.hint ? null : F.style} onChange={(k) => set({ style: k, hint: null })} options={STYLES} />
-              </div>
-            </div>
-            <div className="flex items-end justify-between gap-3 bt pt-3">
-              <div>
-                <div className="text-xs mut">Desde, por persona</div>
-                <div className="text-3xl font-semibold" style={{ letterSpacing: "-.02em" }}>
-                  <AN v={cur.pp} f={fmt} />
-                </div>
-                <div className="text-xs mut">
-                  <AN v={cur.tot} f={fmt} />
-                  {" en total · "}
-                  <span className="tn">{pax}</span>
-                  {" viajeros · "}
-                  {cur.hotel.n}
-                </div>
-              </div>
-              {cur.inSeason ? <Status k="ok">Mejor época</Status> : <Status k="warn">Fuera de temporada alta</Status>}
-            </div>
-            <div className="flex flex-wrap gap-2 mt-auto">
-              <button className="b1" onClick={() => armar(cur, F, pid)}>
-                <MessageSquare size={14} />
-                Armar con Concierge IA
-              </button>
-              {E.scene && (
-                <button className="b2" onClick={() => go3D(dispatch, go, sel)}>
-                  <Cube size={14} />
-                  Explorar en 3D
-                </button>
-              )}
-              <button
-                className="b2"
-                onClick={() => {
-                  set({ dest: sel, tag: null });
-                  scrollToResults(50);
-                }}
-              >
-                Ver opciones
-              </button>
-            </div>
+              </motion.div>
+            </AnimatePresence>
           </div>
         </div>
         <section id="xres" aria-label="Resultados">
@@ -391,7 +360,7 @@ export function ExploreView() {
           <Stagger key={JSON.stringify([F.dest, F.tag, F.style, F.ad, F.ni, F.mes, !!F.hint])} className="grid gap-3 xgrid">
             {opts.map((o) => {
               const on = cmp.includes(o.id);
-              return <ResultCard key={o.id} o={o} on={on} compareDisabled={!on && cmp.length >= 3} onToggle={() => toggle(o.id)} onArmar={() => armar(o, F, pid)} on3D={() => go3D(dispatch, go, o.k)} />;
+              return <ResultCard key={o.id} o={o} on={on} compareDisabled={!on && cmp.length >= 3} onToggle={() => toggle(o.id)} onArmar={() => armar(o, F, pid)} on3D={() => go3D(dispatch, go, o.k, F)} />;
             })}
           </Stagger>
           <p className={"text-xs mut mt-3 " + (barOn ? "pb-24" : "")}>
@@ -436,6 +405,7 @@ export function ExploreView() {
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </motion.div>
+    </AnimatePresence>
   );
 }

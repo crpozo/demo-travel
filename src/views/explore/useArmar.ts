@@ -32,9 +32,9 @@ export function useArmar() {
 }
 
 /** Abre "Explorar en 3D" en la escena del destino (si tiene maqueta). */
-export function go3D(dispatch: (a: AgencyAction) => void, go: (id: string) => void, k: DestKey): void {
+export function go3D(dispatch: (a: AgencyAction) => void, go: (id: string) => void, k: DestKey, pax?: { ad: number; ni: number }): void {
   const sc = EXPLORE[k] && EXPLORE[k].scene;
   if (!sc) return;
-  dispatch({ type: "UI", ui: { scene: sc, sceneDest: k } });
+  dispatch({ type: "UI", ui: pax ? { scene: sc, sceneDest: k, pax: { ad: pax.ad, ni: pax.ni } } : { scene: sc, sceneDest: k } });
   go("3d");
 }

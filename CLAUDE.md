@@ -26,6 +26,7 @@ npm run build      # typecheck + vite build → dist/
 - **Tipografía**: `Plus Jakarta Sans` para títulos (`letter-spacing: -0.025em`) y UI; `JetBrains Mono` con `font-variant-numeric: tabular-nums` para PNRs, precios, porcentajes y horarios (clase `.nm`; `.tn` para cifras tabulares en sans).
 - **PROHIBIDO**: gradientes púrpura/azul/dorado, glassmorphism decorativo, emojis en títulos, animaciones `bounce` exageradas, puntos pulsantes estáticos y tarjetas KPI repetitivas (usar `MetricStrip`: cifras separadas por líneas de 1px).
 - **Un solo título por vista**: lo muestra el `Topbar` (p. ej. "Kiosco UIO"). Las vistas NO llevan cabeceras hero, subtítulos explicativos ni migas "Hoy → Con agentes": lo importante es la demo. Los controles de la vista van en una barra compacta.
+- **Única excepción, la portada de `#cliente/explorar`**: abre con una fotografía de gran formato (Pexels a `w=1600`, velo neutro `#14140F`, sin degradados de color) y la tarjeta «Describe tu viaje» con el ejemplo editable y el botón «Explorar opciones»; debajo, los destinos como tarjetas que se montan sobre la foto. Sin texto ornamental ni animaciones de entrada que retrasen el primer clic. Tras buscar, la vista pasa a resultados: barra compacta (texto + destino), bloque de mes/viajeros/estilo/presupuesto, mapa con la opción en consideración a su lado (con «Explorar en 3D») y las tarjetas.
 
 ## 2. Lenguaje 100% de negocio (cero jerga técnica)
 
@@ -38,7 +39,7 @@ npm run build      # typecheck + vite build → dist/
 Una sola app y un solo store de Zustand, con dos modos separados. El selector global `Portal Viajero | Panel Agencia` está arriba a la derecha del `Topbar`. Panel Agencia muestra un aviso numérico (`+1`) cuando el lado cliente crea una cotización, guarda una configuración 3D, solicita o confirma una reserva, o genera un lead o una compra en el kiosco. El aviso se limpia al entrar en Agencia.
 
 **Portal Viajero (cliente, portada por defecto)**: el rail tiene 4 ítems.
-1. `Explorar y Cotizar` — buscador dual, mapa de booking y "Comparar con IA".
+1. `Explorar y Cotizar` — portada editorial «Describe tu viaje» y, tras buscar, mapa de booking, opciones y "Comparar con IA". Los viajeros elegidos viajan a `Explorar en 3D` (`ui.pax`) y a Concierge IA (`ui.seed`).
 2. `Explorar en 3D` — Crucero Caribe, Galápagos en Yate, Resort & Suite.
 3. `Concierge IA` — 100% vista cliente (sin botón "Vista asesor"), con Pase de Abordar y tarjeta "Tu día de viaje".
 4. `Kiosco Aeropuerto` — Tótem holográfico (cabina iluminada estilo Proto / HoloBox), 9:16 con Split-Flap: reconocimiento facial simulado (o cámara real opcional), asistente por voz (Web Speech API opcional) con 3 acciones rápidas de compra y QR a WhatsApp. A la derecha, estado del vuelo y "Tus compras en el tótem". **Debe caber 100% en el viewport sin scroll** (`h-[calc(100vh-48px)] overflow-hidden`; el tótem `h-full max-h-[680px] aspect-[9/16]`), verificado en 1280x720 y 1440x900.

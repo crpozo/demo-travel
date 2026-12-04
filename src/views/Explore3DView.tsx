@@ -36,7 +36,14 @@ export default function Explore3DView() {
   /** Encuadre pedido a la cámara; `n` cambia en cada petición para relanzar la transición. */
   const [shot, setShot] = useState<{ pose: CamPose; n: number }>({ pose: PRESETS[scene].inicio, n: 0 });
   const [auto, setAuto] = useState(false);
-  const [F, setF] = useState({ ad: 2, ni: 0 });
+  const paxSeed = s.ui.pax;
+  const [F, setF] = useState(() => (paxSeed ? { ad: paxSeed.ad, ni: paxSeed.ni } : { ad: 2, ni: 0 }));
+  // Viajeros que llegan desde Explorar: se aplican una vez por cada salto a 3D.
+  const [seenPax, setSeenPax] = useState(paxSeed);
+  if (paxSeed !== seenPax) {
+    setSeenPax(paxSeed);
+    if (paxSeed) setF({ ad: paxSeed.ad, ni: paxSeed.ni });
+  }
   const [exploded, setExploded] = useState(false);
   const [deck, setDeck] = useState<DeckId>(9);
   const [cabin, setCabin] = useState<CabinKey>("balcon");

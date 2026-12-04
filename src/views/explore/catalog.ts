@@ -54,7 +54,7 @@ export const PROFILES: { id: string | null; n: string; f: Pick<ExploreFilters, "
   { id: "cordero", n: "Familia Cordero", f: { ad: 2, ni: 2, style: "familiar" }, why: "viaja con 2 niños y busca todo resuelto" },
   { id: null, n: "Invitado", f: { ad: 2, ni: 0, style: "todo" }, why: "es su primera visita" },
 ];
-export const QUICK = ["Crucero Caribe en febrero para 2", "Galápagos en yate boutique", "Playa todo incluido con niños en julio", "Madrid en mayo, máximo $4.000 por persona"];
+export const QUICK = ["Crucero por el Caribe en febrero para 2 desde Quito", "Galápagos en yate boutique", "Playa todo incluido con niños en julio", "Madrid en mayo, máximo $4.000 por persona"];
 
 export interface ParityRow {
   /** Tarifa directa Marketing VIP. */

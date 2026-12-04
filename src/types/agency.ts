@@ -200,6 +200,8 @@ export interface UiState {
   seed?: QuoteSeed | null;
   scene?: string | null;
   sceneDest?: DestKey | null;
+  /** Viajeros que Explorar entrega a la vista 3D. */
+  pax?: { ad: number; ni: number } | null;
   /** Perfil elegido en "Explorar y Cotizar" (id de cliente o null = invitado). */
   profile?: string | null;
 }
