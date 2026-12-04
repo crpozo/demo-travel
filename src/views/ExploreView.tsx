@@ -23,6 +23,7 @@ import { go3D, useArmar } from "./explore/useArmar";
 import { cruiseTour } from "./explore/cruiseRoute";
 import { RouteLegend, RouteTour, TOUR_IDLE, type TourState } from "./explore/RouteTour";
 
+import { MapBoundary } from "@/components/map/MapFallback";
 const TravelMap3D = lazy(() => import("@/components/map/TravelMap3D"));
 
 /** Lado de la etiqueta de cada destino para que no se pisen en el Caribe. */
@@ -113,6 +114,24 @@ export function ExploreView() {
     const pp = explorePkg(k, F).pp;
     return { id: k, lngLat: [DEST[k].lng, DEST[k].lat], label: shortName(DEST[k].n), sub: "desde " + fmt(pp), side: LABEL_SIDE[k] || "right", ariaLabel: `${DEST[k].n}, desde ${fmt(pp)} por persona` };
   });
+  // Recorrido guiado: el paso 1 vuelve a la portada con el ejemplo y el paso 2 abre el crucero y recorre su ruta.
+  const guide = useAgencyStore((st) => st.tour);
+  const [seenGuide, setSeenGuide] = useState<number | null>(null);
+  if (guide !== seenGuide) {
+    setSeenGuide(guide);
+    if (guide === 0) {
+      setStage("inicio");
+      setText(QUICK[0]);
+    } else if (guide === 1) {
+      setText(QUICK[0]);
+      setF(parseExplore(QUICK[0], { ...F, mes: undefined, max: undefined }));
+      setSel("crucero");
+      setCmp([]);
+      setShowCmp(false);
+      setStage("resultados");
+      setTour((x) => ({ step: 0, playing: true, arrived: null, n: x.n + 1 }));
+    }
+  }
   const tourDef = useMemo(() => (sel === "crucero" ? cruiseTour(cur.h) : null), [sel, cur.h]);
   const tourLast = tourDef ? tourDef.legs.length : 0;
   // Con el recorrido en marcha, cada llegada programa la salida hacia la parada siguiente.
@@ -305,9 +324,11 @@ export function ExploreView() {
         <div data-tour="explorar" className="xsplit sf bd rounded-lg overflow-hidden">
           <div className="xmapcol flex flex-col min-w-0">
             <div className="xmap flex-1">
-              <Suspense fallback={null}>
-                <TravelMap3D points={mapPoints} activeId={sel} onPick={pickOnMap} fitKey={"all:" + fitN} tour={tourDef} tourStep={tour.step} tourPlaying={tour.playing} tourKey={tour.n} onTourArrive={tourArrive} onTourInterrupt={tourInterrupt} onTourStop={tourJump} ariaLabel="Mapa de destinos desde Quito" />
-              </Suspense>
+              <MapBoundary>
+                <Suspense fallback={null}>
+                  <TravelMap3D points={mapPoints} activeId={sel} onPick={pickOnMap} fitKey={"all:" + fitN} tour={tourDef} tourStep={tour.step} tourPlaying={tour.playing} tourKey={tour.n} onTourArrive={tourArrive} onTourInterrupt={tourInterrupt} onTourStop={tourJump} ariaLabel="Mapa de destinos desde Quito" />
+                </Suspense>
+              </MapBoundary>
               <button
                 className="absolute text-xs px-2 py-1 rounded hv"
                 style={{ left: 10, top: 10, background: "rgba(255,255,255,.92)", border: "1px solid #E5E7EB" }}

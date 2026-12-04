@@ -34,7 +34,7 @@ export function RouteTour({ tour, state, onToggle, onJump, onOverview }: Props) 
   const last = tour.legs.length;
   const label = playing ? "Pausar" : step === null || step >= last ? "Recorrer la ruta" : "Continuar";
   return (
-    <div className="xtour" role="group" aria-label="Recorrido de la ruta">
+    <div className="xtour" data-tour="ruta" role="group" aria-label="Recorrido de la ruta">
       <button className="b1" onClick={onToggle} aria-pressed={playing}>
         {playing ? <Pause size={14} /> : <Play size={14} />}
         {label}

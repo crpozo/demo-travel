@@ -39,7 +39,7 @@ export function CruisePanel({ deck, cabin, addons, filters, pickDeck, pickCabin 
           ))}
         </ul>
       </div>
-      <div className="sf rounded-lg overflow-hidden" data-lit={lit ? "1" : "0"} style={{ border: "1px solid " + (lit ? "#14140F" : "#E5E7EB"), transition: "border-color .25s" }}>
+      <div className="sf rounded-lg overflow-hidden" data-tour="cabina" data-lit={lit ? "1" : "0"} style={{ border: "1px solid " + (lit ? "#14140F" : "#E5E7EB"), transition: "border-color .25s" }}>
         <div className="px-4 py-2.5 bb flex items-center justify-between gap-3">
           <span className="text-sm font-semibold">Categoría de cabina</span>
           <span className="text-xs mut">{lit ? `${here.length} disponibles en la cubierta ${CABIN_DECK}` : `En la cubierta ${CABIN_DECK}`}</span>

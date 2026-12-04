@@ -5,11 +5,11 @@ import { KV, TripStatus } from "@/components/ui/primitives";
 import { DEST, ST } from "@/data/seed";
 import { sellerName, tTotal } from "@/lib/agency";
 import { dShort, fmt } from "@/lib/format";
-import type { AgencyState, Client, Trip } from "@/types/agency";
+import type { AgencyState, BookingRequest, Client, Trip } from "@/types/agency";
 
-const HOW_TO = ["Eliges vuelo y hotel en la propuesta.", "Tocas «Quiero reservar»: tu asesor revisa precio y disponibilidad.", "Te llega un enlace de pago seguro por el 30%; el saldo se paga hasta 30 días antes."];
+const HOW_TO = ["Eliges vuelo y hotel en la propuesta.", "Tocas «Solicitar reserva»: la agencia revisa precio y disponibilidad.", "Te llega un enlace de pago seguro por el 30%; el saldo se paga hasta 30 días antes."];
 
-export function ClientAside({ s, c, myTrips }: { s: AgencyState; c: Client; myTrips: Trip[] }) {
+export function ClientAside({ s, c, myTrips, requests = [] }: { s: AgencyState; c: Client; myTrips: Trip[]; requests?: BookingRequest[] }) {
   return (
     <aside className="sf flex flex-col">
       <div className="px-5 py-4 bb">
@@ -43,6 +43,14 @@ export function ClientAside({ s, c, myTrips }: { s: AgencyState; c: Client; myTr
                   </>
                 ) : null}
               </div>
+              {requests
+                .filter((r) => r.pnr === t.pnr)
+                .map((r) => (
+                  <div key={r.folio} className="text-xs mt-1 flex items-center gap-1.5">
+                    <span className="nm font-semibold">{r.folio}</span>
+                    <span className="mut">Solicitud en revisión</span>
+                  </div>
+                ))}
             </li>
           ))}
         </ul>

@@ -1,6 +1,6 @@
 /* Mapa 3D interactivo (MapLibre GL + Turf) con rutas geodésicas desde Quito.
    Estilos vectoriales públicos sin token: CARTO Positron, con respaldo a OpenFreeMap Positron. */
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LngLatBounds, Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl, type GeoJSONSource, type LngLatBoundsLike } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 // Vite empaqueta el worker de MapLibre y entrega su URL relativa (compatible con `base: './'`).
@@ -8,6 +8,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { along, bearing, bezierSpline, greatCircle, length, lineSliceAlong, lineString } from "@turf/turf";
 import type { Feature, FeatureCollection, LineString } from "geojson";
 import { reducedMotion } from "@/lib/format";
+import { MapOff } from "./MapFallback";
 
 /** GeoJSON: siempre [lng, lat]. */
 export type LngLat = [lng: number, lat: number];
@@ -141,6 +142,8 @@ async function pickStyle(): Promise<string> {
 
 export default function TravelMap3D({ points, activeId, hoverId = null, onPick, onHover, fit = null, fitKey = "", flyOnActive = true, tour = null, tourStep = null, tourPlaying = false, tourKey = 0, onTourArrive, onTourInterrupt, onTourStop, ariaLabel }: Props) {
   const box = useRef<HTMLDivElement>(null);
+  /** El mapa no pudo crearse (sin gráficos acelerados o sin estilo): se muestra el aviso. */
+  const [failed, setFailed] = useState(false);
   const map = useRef<MapLibreMap | null>(null);
   const ready = useRef(false);
   const markers = useRef(new Map<string, { m: Marker; el: HTMLButtonElement }>());
@@ -513,7 +516,7 @@ export default function TravelMap3D({ points, activeId, hoverId = null, onPick, 
     };
 
     const tryCreate = () => {
-      if (!map.current && el.clientWidth > 40 && el.clientHeight > 40) void create();
+      if (!map.current && el.clientWidth > 40 && el.clientHeight > 40) create().catch(() => !dead && setFailed(true));
     };
     if (typeof ResizeObserver !== "undefined") {
       ro = new ResizeObserver(() => {
@@ -581,7 +584,12 @@ export default function TravelMap3D({ points, activeId, hoverId = null, onPick, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fitKey]);
 
-  return <div ref={box} className="tm absolute inset-0" role="application" aria-label={ariaLabel} />;
+  return (
+    <>
+      <div ref={box} className="tm absolute inset-0" role="application" aria-label={ariaLabel} />
+      {failed && <MapOff />}
+    </>
+  );
 }
 
 function esc(s: string): string {

@@ -68,7 +68,7 @@ export function AdviceCard({ advice: a, live, applied, simulated, onApply }: Pro
         </div>
         {a.apply &&
           (applied ? (
-            <span className="inline-flex items-center gap-1.5 text-sm font-medium" style={{ color: "#10B981" }}>
+            <span className="inline-flex items-center gap-1.5 text-sm font-medium" style={{ color: "#047857" }}>
               <Check size={14} />
               Cambio aplicado
             </span>

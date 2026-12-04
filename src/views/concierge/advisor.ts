@@ -118,6 +118,9 @@ const paxIn = (text: string): number | null => {
   return ({ dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6 } as Record<string, number>)[m[1]] || +m[1];
 };
 
+/** Tope de presupuesto que el viajero indica en el texto, si lo hay. */
+export const budgetIn = (text: string): number | null => (/maxim|presupuesto|tope|limite/.test(norm(text)) ? amountIn(text) : null);
+
 /** Qué puede resolver la asistencia sobre una propuesta abierta. */
 export const HELP_CHIPS = ["Baja el total, pero conserva la vista al mar", "¿Qué gano con el balcón?", "Mi máximo es $4.000 para dos", "¿Qué incluyen los traslados?"];
 

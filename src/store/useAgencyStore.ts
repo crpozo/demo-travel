@@ -6,6 +6,7 @@ import { INITIAL } from "@/data/seed";
 import { uid } from "@/lib/format";
 import { AGENCY_HOME, CLIENT_HOME, hashOf, parseRoute } from "@/store/navigation";
 import { reducer } from "@/store/reducer";
+import { hydrate, saveRequest } from "@/store/persist";
 
 const TOAST_MS = 3500;
 const wide = (min: number): boolean => typeof window === "undefined" || window.innerWidth > min;
@@ -19,7 +20,7 @@ const initialRoute = (): Route => {
 
 /** Acciones del Portal Viajero que la agencia debe ver: cotización (también desde 3D),
     solicitud o pago de reserva y lead o compra en el kiosco. */
-const NOTIFY = new Set<AgencyAction["type"]>(["QUOTE_UPSERT", "HITL_PREPARE", "QUOTE_CONFIRM", "LEAD_CAPTURE", "KIOSK_SALE"]);
+const NOTIFY = new Set<AgencyAction["type"]>(["QUOTE_UPSERT", "BOOKING_REQUEST", "HITL_PREPARE", "QUOTE_CONFIRM", "LEAD_CAPTURE", "KIOSK_SALE"]);
 
 export interface AgencyStore {
   /** Datos de negocio: clientes, viajes, movimientos bancarios, actividad de agentes. */
@@ -64,7 +65,7 @@ export interface AgencyStore {
 const r0 = initialRoute();
 
 export const useAgencyStore = create<AgencyStore>()((set, get) => ({
-  data: INITIAL,
+  data: hydrate(INITIAL),
   mode: r0.mode,
   unseen: 0,
   last: { cliente: r0.mode === "cliente" ? r0 : CLIENT_HOME, agencia: r0.mode === "agencia" ? r0 : AGENCY_HOME },
@@ -76,7 +77,16 @@ export const useAgencyStore = create<AgencyStore>()((set, get) => ({
   aiOn: false,
   tour: null,
 
-  dispatch: (a) => set((s) => ({ data: reducer(s.data, a), unseen: s.mode === "cliente" && NOTIFY.has(a.type) ? s.unseen + 1 : s.unseen })),
+  dispatch: (a) => {
+    const before = get().data;
+    set((s) => {
+      const data = reducer(s.data, a);
+      return { data, unseen: s.mode === "cliente" && NOTIFY.has(a.type) && data !== s.data ? s.unseen + 1 : s.unseen };
+    });
+    const after = get().data;
+    // La solicitud y cualquier cambio posterior de ese viaje quedan guardados.
+    if (a.type === "BOOKING_REQUEST" && after !== before) saveRequest(after, a.req.pnr);
+  },
 
   applyRoute: (r, fromHash = false) => {
     const prev = get();

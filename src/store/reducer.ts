@@ -31,6 +31,14 @@ export function reducer(s: AgencyState, a: AgencyAction): AgencyState {
     }
     case "CLIENT_ADD":
       return clientOf(s, a.client.id) ? s : audit({ ...s, clients: [...s.clients, a.client] }, "web-buscador", "write", "accepted", `Nuevo viajero desde Explorar y Cotizar: ${a.client.name}`, a.client.id);
+    case "BOOKING_REQUEST": {
+      const r = a.req,
+        prev = s.requests.find((x) => x.pnr === r.pnr);
+      // Doble clic o reintento con la misma propuesta: no cambia nada ni duplica el expediente.
+      if (prev && prev.total === r.total && prev.stay === r.stay && prev.flight === r.flight && prev.decision === r.decision) return s;
+      const n = setTrip({ ...s, requests: [...s.requests.filter((x) => x.pnr !== r.pnr), prev ? { ...r, at: prev.at } : r] }, r.pnr, (t) => ({ ...t, lineItems: a.items, pax: r.ad + r.ni }));
+      return audit(n, "concierge", "write", "prepared", `Solicitud de reserva ${r.folio} ${prev ? "actualizada" : "recibida"} del Portal Viajero (${r.pnr}): ${r.stay}, ${fmt(r.total)}; pendiente de revisión`, r.clientId);
+    }
     case "HITL_PREPARE": {
       const n = setTrip(s, a.pnr, (t) => ({ ...t, lineItems: a.items })),
         tot = sum(a.items, (l) => l.sellPrice),

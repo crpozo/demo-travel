@@ -217,15 +217,14 @@ export function QuoteOptions({ r, id, cur, sel, extras, hitl, pnr, adv, client: 
           {hitl.step === 0 ? (
             <>
               <span className="text-xs mut" style={{ maxWidth: "46ch" }}>
-                Reservas con el 30%. Tu asesor confirma y te envía un enlace de pago seguro.
+                La agencia revisa precio y disponibilidad antes de cobrar. Reservas con el 30%.
               </span>
-              <button className="b1" onClick={onRequest}>
-                {"Quiero reservar · "}
-                <span className="tn">{fmt(t * 0.3)}</span>
+              <button className="b1" data-tour="solicitar" onClick={onRequest}>
+                Solicitar reserva
               </button>
             </>
           ) : (
-            <Status k="warn">Tu asesor está revisando la reserva</Status>
+            <Status k="warn">{"Solicitud SR-" + id.replace(/^\D+/, "") + " en revisión por la agencia"}</Status>
           )}
         </div>
       )}

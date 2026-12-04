@@ -56,6 +56,8 @@ export type ChatMessageInput =
   | { k: "opts"; trip: SearchResult; pnr: string }
   /** Tarjeta de cambio sobre la propuesta `trip`. */
   | { k: "adv"; advice: Advice; trip: SearchResult; simulated: boolean }
+  /** Confirmación de la solicitud de reserva enviada a la agencia. */
+  | { k: "req"; folio: string; total: number; dest: string; stay: string; updated: boolean }
   | ({ k: "ok" } & Receipt);
 
 export type ChatMessage = ChatMessageInput & { id: number };

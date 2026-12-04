@@ -10,6 +10,7 @@ import { DEST, PARITY, SEM } from "@/data/seed";
 import { clientOf, paidOf, route, tMargin, tNet, tTotal, tripOf } from "@/lib/agency";
 import { dShort, fmt, money } from "@/lib/format";
 import { useAgency } from "@/store/useAgencyStore";
+import { RequestDetail } from "./Requests";
 
 interface Props {
   /** Viaje abierto; `null` cierra el panel. */
@@ -78,6 +79,11 @@ export function TripDrawer({ pnr, onClose }: Props) {
             </button>
           </div>
           <div className="flex-1 overflow-y-auto scr">
+            {s.requests
+              .filter((r) => r.pnr === t.pnr)
+              .map((r) => (
+                <RequestDetail key={r.folio} s={s} r={r} />
+              ))}
             <div className="ms bb" style={{ "--n": 3 } as CSSVars}>
               {facts.map(([l, v]) => (
                 <div key={l} className="sf px-4 py-3">

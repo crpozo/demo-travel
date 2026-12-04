@@ -6,7 +6,8 @@ import { Status } from "@/components/ui/primitives";
 import { DEST } from "@/data/seed";
 import { buildItems, clientOf, isQuote, nextPnr, parseQuery, searchTrip, sellerName, sum, tripOf } from "@/lib/agency";
 import { AdviceCard } from "./concierge/AdviceCard";
-import { HELP_CHIPS, advise, isApplied, type Answer } from "./concierge/advisor";
+import { HELP_CHIPS, advise, budgetIn, isApplied, shortHotel, type Answer } from "./concierge/advisor";
+import { RequestCard } from "./concierge/RequestCard";
 import { askClaude } from "@/lib/ai";
 import { MESES, fmt, pad, sleep, uid } from "@/lib/format";
 import { useAgency, useAgencyStore } from "@/store/useAgencyStore";
@@ -42,6 +43,11 @@ export function ConciergeView() {
   const aud: Audience = useAgencyStore((st) => st.mode) === "agencia" ? "asesor" : "cliente";
   const seedRef = useRef<number | null>(null);
   const [extras, setExtras] = useState<LineItem[]>([]);
+  /** Última decisión del viajero y tope indicado: viajan con la solicitud de reserva. */
+  const [decision, setDecision] = useState("");
+  const [budget, setBudget] = useState<number | null>(null);
+  /** Evita solicitudes repetidas por doble clic mientras la propuesta no cambie. */
+  const sent = useRef<string | null>(null);
   const [hitl, setHitl] = useState<ApprovalFlow>(HITL0);
   const [mi, setMi] = useState(0);
   const scRef = useRef<HTMLDivElement>(null);
@@ -55,6 +61,7 @@ export function ConciergeView() {
   const choose = (next: Selection, note?: string) => {
     if (!cur || !pnr || hitl.done) return;
     setSel(next);
+    setDecision(note ? note.replace("Cambio aplicado: ", "Aplicó el cambio sugerido a ") : next.h !== sel.h ? `Eligió ${shortHotel(cur.hotels[next.h].n).toLowerCase()} en la propuesta` : `Eligió el vuelo de ${cur.flights[next.f].air} en la propuesta`);
     const its = buildItems(cur, next).concat(extras),
       mi2 = MESES.findIndex((m) => m.toLowerCase() === cur.mes.toLowerCase());
     dispatch({ type: "QUOTE_UPSERT", pnr, clientId: c.id, destKey: cur.key, pax: cur.ad + cur.ni, departs: `2027-${pad(mi2 + 1)}-12`, items: its });
@@ -73,6 +80,9 @@ export function ConciergeView() {
     setSelRaw({ f: 2, h: 1 });
     setHitl({ step: 0, mode: "deposit", done: null });
     setExtras([]);
+    setBudget(null);
+    setDecision("");
+    sent.current = null;
     const sd = s.ui.seed;
     if (sd && sd.clientId === c.id && seedRef.current !== sd.id) {
       seedRef.current = sd.id;
@@ -82,6 +92,7 @@ export function ConciergeView() {
       setSelRaw(s0);
       setPnr(sd.pnr);
       setExtras(sd.extras || []);
+      setDecision(`Aceptó la configuración de ${sd.via === "3d" ? "Explorar en 3D" : "Explorar y Cotizar"}`);
       setMsgs([
         { id: uid(), k: "sys", text: `Viene de ${sd.via === "3d" ? "Explorar en 3D" : "Explorar y Cotizar"}: ${r.d.n} · ${r.mes} · ${r.ad + r.ni} viajeros` },
         { id: uid(), k: "a", text: `Hola${c.kind === "web" ? "" : " " + first}, te preparé ${r.d.n} en ${r.mes.toLowerCase()} con ${r.hotels[s0.h].n}. Puedes cambiar el vuelo o el hotel aquí mismo y reservar con el 30%.` },
@@ -122,10 +133,12 @@ export function ConciergeView() {
     add({ k: "u", text });
     await sleep(350);
     const q = parseQuery(text);
+    const b = budgetIn(text);
+    if (b) setBudget(b);
     let final: string;
     let ans: Answer | null;
     if (cur && !hitl.done && /pagar|reserv|bloque|\bs[ií]\b|dale|listo/i.test(text) && !q.dest && !q.tag) {
-      final = hitl.step === 0 ? "Perfecto. Pasé tu solicitud al asesor: revisa la reserva y te llega un enlace de pago seguro." : "Tu asesor ya está revisando la reserva; te aviso apenas esté lista.";
+      final = hitl.step === 0 ? "Perfecto. Pasé tu solicitud a la agencia: revisan precio y disponibilidad y te responden por WhatsApp." : "Tu solicitud ya está con la agencia; te aviso apenas la revisen.";
       if (hitl.step === 0) requestBooking(true);
     } else if (cur && !hitl.done && !q.dest && (ans = advise(text, { r: cur, sel, extras }))) {
       // Petición sobre la propuesta abierta: reglas locales sobre el catálogo; con IA en vivo solo cambia la redacción.
@@ -157,6 +170,9 @@ export function ConciergeView() {
       setSelRaw(s0);
       setPnr(id);
       setExtras([]);
+      setBudget(r.max);
+      setDecision("Pidió la propuesta en el chat");
+      sent.current = null;
       setHitl({ step: 0, mode: "deposit", done: null });
       add({ k: "opts", trip: r, pnr: id });
       const t0 = sum(buildItems(r, s0), (l) => l.sellPrice),
@@ -180,11 +196,21 @@ export function ConciergeView() {
     return false;
   };
   function requestBooking(silent?: boolean) {
-    if (needQuote() || !pnr) return;
-    dispatch({ type: "HITL_PREPARE", pnr, items, mode: "deposit", clientId: c.id });
+    if (needQuote() || !pnr || !cur) return;
+    // Misma propuesta ya solicitada (doble clic o reintento): no se envía otra vez.
+    const key = [pnr, sel.f, sel.h, tot].join("|");
+    if (sent.current === key) return;
+    sent.current = key;
+    const folio = "SR-" + pnr.replace(/^\D+/, ""),
+      updated = s.requests.some((x) => x.pnr === pnr);
+    dispatch({
+      type: "BOOKING_REQUEST",
+      items,
+      req: { folio, pnr, clientId: c.id, at: new Date().toISOString(), destKey: cur.key, mes: cur.mes, ad: cur.ad, ni: cur.ni, noches: cur.noches, stay: cur.hotels[sel.h].n, flight: `${cur.flights[sel.f].air} · ${cur.flights[sel.f].hora}`, extras: extras.map((e) => e.desc), max: budget ?? cur.max, total: tot, decision: decision || "Aceptó la propuesta sin cambios", status: "pendiente" },
+    });
     setHitl({ step: 1, mode: "deposit", done: null });
-    add({ k: "sys", text: "Solicitud de reserva enviada. Tu asesor la revisa y te llega un enlace de pago seguro." });
-    if (!silent) toast("Solicitud enviada a tu asesor.");
+    add({ k: "req", folio, total: tot, dest: cur.d.n, stay: shortHotel(cur.hotels[sel.h].n), updated });
+    if (!silent) toast(`Solicitud ${folio} enviada a la agencia.`);
   }
   function prepare(mode: BookingMode) {
     if (needQuote() || !pnr) return;
@@ -314,6 +340,8 @@ export function ConciergeView() {
                 onRequest={() => requestBooking()}
                 approval={approval}
               />
+            ) : m.k === "req" ? (
+              <RequestCard key={m.id} folio={m.folio} total={m.total} dest={m.dest} stay={m.stay} updated={m.updated} />
             ) : m.k === "adv" ? (
               <AdviceCard key={m.id} advice={m.advice} simulated={m.simulated} live={m.trip === cur && !hitl.done} applied={m.trip === cur && isApplied(m.advice, sel)} onApply={() => m.advice.alt && m.advice.apply && choose(m.advice.apply, `Cambio aplicado: ${m.advice.alt.title}${m.advice.alt.sel.f !== m.advice.current.sel.f ? " con " + m.advice.alt.flight.split(" · ")[0] : ""}`)} />
             ) : (
@@ -323,7 +351,7 @@ export function ConciergeView() {
           {busy && <div className="self-start text-xs mut px-1">El agente está trabajando…</div>}
         </div>
         {chips.length > 0 && !welcome && (
-          <div className="px-6 pt-3 flex flex-wrap gap-2 cv bt">
+          <div data-tour="ayuda" className="px-6 pt-3 pb-1 flex flex-wrap gap-2 cv bt">
             {chips.map((x) => (
               <button key={x} className="b2" style={{ fontSize: 12.5 }} onClick={() => ask(x)}>
                 {x}
@@ -399,7 +427,7 @@ export function ConciergeView() {
           </button>
         </form>
       </div>
-      {aud === "cliente" ? <ClientAside s={s} c={c} myTrips={myTrips} /> : <AdvisorAside s={s} c={c} myTrips={myTrips} onAttend={setFocus} onRestart={() => setRk((x) => x + 1)} />}
+      {aud === "cliente" ? <ClientAside s={s} c={c} myTrips={myTrips} requests={s.requests} /> : <AdvisorAside s={s} c={c} myTrips={myTrips} onAttend={setFocus} onRestart={() => setRk((x) => x + 1)} />}
     </div>
   );
 }

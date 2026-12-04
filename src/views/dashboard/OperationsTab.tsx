@@ -11,11 +11,13 @@ import { useAgency } from "@/store/useAgencyStore";
 import { Inbox } from "@/components/ui/icons";
 import { ImportDrawer } from "./operations/ImportDrawer";
 import { TripDrawer } from "./operations/TripDrawer";
+import { RequestsPanel } from "./operations/Requests";
 import { KioskLeads } from "../kiosk/KioskLeads";
 
 /** Lado del código de aeropuerto para que no se pisen en el Caribe. */
 const CODE_SIDE: Record<string, MapPoint["side"]> = { cancun: "left", crucero: "top", puntacana: "right", galapagos: "left", orlando: "top" };
 
+import { MapBoundary } from "@/components/map/MapFallback";
 const TravelMap3D = lazy(() => import("@/components/map/TravelMap3D"));
 
 type MapScope = "ajustar" | "americas" | "mundo";
@@ -136,6 +138,7 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
             Importar PNR / Correo
           </button>
         </div>
+        <RequestsPanel onOpen={pick} />
         <div data-tour="dashboard" className="split sf bd rounded-lg overflow-hidden">
           <div className="flex flex-col min-h-0 split-l">
             <div className="px-4 py-3 bb flex flex-wrap items-center justify-between gap-x-3 gap-y-2 shrink-0">
@@ -184,6 +187,7 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
                         <span className="nm text-xs mut">{route(t)}</span>
                       </div>
                       <div className="text-sm truncate">{c?.name}</div>
+                      {s.requests.some((r) => r.pnr === t.pnr) && <div className="text-xs font-medium" style={{ color: "#B45309" }}>Solicitud de reserva por revisar</div>}
                     </div>
                     <div className="flex flex-col items-end gap-1">
                       <span className="rounded-full px-2 py-0.5 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap" style={{ border: "1px solid #E5E7EB", background: "#FFFFFF" }}>
@@ -198,9 +202,11 @@ export function OperationsTab({ active: shown = true }: { active: boolean }) {
             </ul>
           </div>
           <div className="relative split-r bl" style={{ minHeight: 360 }}>
-            <Suspense fallback={null}>
-              <TravelMap3D points={points} activeId={open ?? flash} hoverId={hover} onHover={(id) => setHover(id, "map")} onPick={pick} fit={REGION[scope]} fitKey={fitKey} ariaLabel="Mapa de rutas desde Quito" />
-            </Suspense>
+            <MapBoundary>
+              <Suspense fallback={null}>
+                <TravelMap3D points={points} activeId={open ?? flash} hoverId={hover} onHover={(id) => setHover(id, "map")} onPick={pick} fit={REGION[scope]} fitKey={fitKey} ariaLabel="Mapa de rutas desde Quito" />
+              </Suspense>
+            </MapBoundary>
             <div className="absolute flex gap-2" style={{ top: 12, right: 12 }}>
               <Seg
                 value={scope}

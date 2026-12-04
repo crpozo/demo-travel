@@ -226,6 +226,31 @@ export interface KioskSale {
   code: string;
 }
 
+/** Solicitud de reserva que el viajero envía desde Concierge IA para que la agencia la revise. */
+export interface BookingRequest {
+  /** Folio de demo que ve el viajero y la agencia. */
+  folio: string;
+  pnr: string;
+  clientId: string;
+  /** Fecha y hora de la solicitud (ISO). */
+  at: string;
+  destKey: DestKey;
+  mes: string;
+  ad: number;
+  ni: number;
+  noches: number;
+  /** Alojamiento o cabina elegida. */
+  stay: string;
+  flight: string;
+  extras: string[];
+  /** Tope de presupuesto indicado por el viajero, si lo hubo. */
+  max: number | null;
+  total: number;
+  /** Última decisión del viajero antes de solicitar. */
+  decision: string;
+  status: "pendiente";
+}
+
 export interface AgencyState {
   treasury: { opening: number };
   clients: Client[];
@@ -236,6 +261,7 @@ export interface AgencyState {
   floor: FloorAgent[];
   stats: AgencyStats;
   kioskSales: KioskSale[];
+  requests: BookingRequest[];
   ui: UiState;
 }
 
@@ -246,6 +272,7 @@ export type AgencyAction =
   | { type: "AUDIT"; agent: AgentId; kind: AuditKind; hitl: ApprovalState; summary: string; clientId?: string | null }
   | { type: "QUOTE_UPSERT"; pnr: string; clientId: string; destKey: DestKey; pax: number; departs: string | null; items: LineItem[]; via?: string }
   | { type: "CLIENT_ADD"; client: Client }
+  | { type: "BOOKING_REQUEST"; req: BookingRequest; items: LineItem[] }
   | { type: "HITL_PREPARE"; pnr: string; items: LineItem[]; mode: "deposit" | "hold"; clientId: string }
   | { type: "HITL_REVIEW"; summary: string; clientId: string }
   | { type: "QUOTE_HOLD_CONFIRM"; pnr: string; items: LineItem[]; until: string; clientId: string }

@@ -71,7 +71,7 @@ export function Topbar() {
             agentes activos
           </span>
         )}
-        <button className="b2" onClick={() => setTour(tour === null ? 0 : null)} style={{ padding: "4px 8px", fontSize: 12 }} aria-pressed={tour !== null} aria-label="Recorrido guiado">
+        <button className="b2" onClick={() => setTour(tour === null ? 0 : null)} style={{ padding: "5px 8px", fontSize: 12 }} aria-pressed={tour !== null} aria-label="Recorrido guiado">
           <Route size={14} className="mut" />
           <span className="hidden xl:inline">Recorrido guiado</span>
         </button>

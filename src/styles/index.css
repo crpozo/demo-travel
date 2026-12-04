@@ -292,3 +292,13 @@
 .advgrid{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
 .advgrid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 @container (max-width:560px){.advgrid.two{grid-template-columns:minmax(0,1fr)}}
+/* Recorrido guiado: barra de avance y puntos de paso */
+.tourprog{height:3px;background:#F7F7F8}
+.tourprog span{display:block;height:100%;width:0;background:#14140F}
+.tourprog span[data-on="1"]{animation:tourfill linear forwards}
+@keyframes tourfill{from{width:0}to{width:100%}}
+.tourdot{width:26px;height:26px}
+@media (max-width:640px){.tourbar p{font-size:13px}}
+/* Pantallas táctiles: los controles pequeños ganan área de toque sin cambiar el diseño. */
+@media (pointer:coarse){.tourdot,.xpill>button,.mv header .b2{position:relative}.tourdot::after,.xpill>button::after,.mv header .b2::after{content:"";position:absolute;inset:-9px}.tourdot::after{inset:-9px -3px}}
+@media (prefers-reduced-motion:reduce){.tourprog span[data-on="1"]{animation:none;width:0}}
