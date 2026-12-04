@@ -396,13 +396,13 @@ export default function ResortScene3D({ zone, pickZone }: Props) {
       </group>
 
       {/* Hotspots por encima de los techos para que nunca tapen las villas ni otras etiquetas. */}
-      <Hotspot position={[-4.85, 2.7, 0.3]} on={zone === "villas"} onPick={() => pickZone(zoneById("villas"))}>
+      <Hotspot drop={1.5} position={[-4.85, 2.7, 0.3]} on={zone === "villas"} onPick={() => pickZone(zoneById("villas"))}>
         Villas frente al mar
       </Hotspot>
-      <Hotspot position={[4.4, 2.3, 1.9]} on={zone === "piscina"} onPick={() => pickZone(zoneById("piscina"))}>
+      <Hotspot drop={2.1} position={[4.4, 2.3, 1.9]} on={zone === "piscina"} onPick={() => pickZone(zoneById("piscina"))}>
         Piscina infinita y club de playa
       </Hotspot>
-      <Hotspot position={[BQ[0], FLOORS * FLOOR_H + 1.25, BQ[2]]} on={zone === "boutique"} onPick={() => pickZone(zoneById("boutique"))}>
+      <Hotspot drop={1.2} position={[BQ[0], FLOORS * FLOOR_H + 1.25, BQ[2]]} on={zone === "boutique"} onPick={() => pickZone(zoneById("boutique"))}>
         Edificio Boutique
       </Hotspot>
     </group>

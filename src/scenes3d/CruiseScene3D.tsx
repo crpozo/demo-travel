@@ -460,7 +460,7 @@ export default function CruiseScene3D({ deck, cabin, addons, exploded, reveal, p
     if (!exploded && reveal !== null && reveal !== 0 && reveal !== id) return null;
     const up = id === 9 && openView;
     return (
-      <Hotspot position={[up ? LABEL9_OPEN[0] : LABEL_X[id], up ? LABEL9_OPEN[1] : LABEL_Y[id], id === 6 ? 0.3 : B / 2 - 0.2]} on={lit(id)} onPick={() => pickDeck(deckById(id))} label={LABEL[id][1]}>
+      <Hotspot position={[up ? LABEL9_OPEN[0] : LABEL_X[id], up ? LABEL9_OPEN[1] : LABEL_Y[id], id === 6 ? 0.3 : B / 2 - 0.2]} on={lit(id)} onPick={() => pickDeck(deckById(id))} label={LABEL[id][1]} drop={(up ? LABEL9_OPEN[1] : LABEL_Y[id]) - 0.2}>
         {LABEL[id][0]}
       </Hotspot>
     );
@@ -622,7 +622,7 @@ export default function CruiseScene3D({ deck, cabin, addons, exploded, reveal, p
           {/* Con la cubierta 9 abierta, cada categoría disponible es un punto explorable. */}
           {showCats &&
             cabinsOnDeck(deck).map(([k, l]) => (
-              <Hotspot key={k} position={CAB_SPOT[k]} on={cabin === k} onPick={() => pickCabin(k)} label={"Cabina " + l}>
+              <Hotspot key={k} position={CAB_SPOT[k]} drop={CAB_SPOT[k][1] - 0.14} on={cabin === k} onPick={() => pickCabin(k)} label={"Cabina " + l}>
                 {l.replace("Suite con balcón", "Balcón")}
               </Hotspot>
             ))}

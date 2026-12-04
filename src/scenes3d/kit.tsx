@@ -121,18 +121,34 @@ interface HotspotProps {
   on?: boolean;
   onPick: () => void;
   label?: string;
+  /** Altura (en unidades de escena) entre la etiqueta y lo que señala. */
+  drop?: number;
   children: ReactNode;
 }
 
-/** Etiqueta HTML anclada a un punto de la escena. */
-export function Hotspot({ position, on, onPick, label, children }: HotspotProps) {
+/** Etiqueta HTML anclada a un punto de la escena. Con `drop`, un asta baja hasta lo que señala para que no quede flotando. */
+export function Hotspot({ position, on, onPick, label, drop = 0, children }: HotspotProps) {
   return (
-    <Html position={position} zIndexRange={[20, 0]} style={{ width: 0, height: 0 }}>
-      <button className="pin3d wide" data-on={on ? "1" : "0"} aria-pressed={!!on} aria-label={label} onClick={onPick}>
-        {children}
-      </button>
-      <span className="stem3d" />
-    </Html>
+    <group position={position}>
+      <Html zIndexRange={[20, 0]} style={{ width: 0, height: 0 }}>
+        <button className="pin3d wide" data-on={on ? "1" : "0"} aria-pressed={!!on} aria-label={label} onClick={onPick}>
+          {children}
+        </button>
+        <span className="stem3d" />
+      </Html>
+      {drop > 0 && (
+        <>
+          <mesh position={[0, -drop / 2, 0]}>
+            <cylinderGeometry args={[0.011, 0.011, drop, 8]} />
+            <meshBasicMaterial color={on ? C.pick : "#14140F"} />
+          </mesh>
+          <mesh position={[0, -drop, 0]}>
+            <sphereGeometry args={[0.04, 12, 12]} />
+            <meshBasicMaterial color={on ? C.pick : "#14140F"} />
+          </mesh>
+        </>
+      )}
+    </group>
   );
 }
 
