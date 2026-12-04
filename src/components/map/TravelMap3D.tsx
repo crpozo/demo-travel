@@ -5,7 +5,7 @@ import { LngLatBounds, Map as MapLibreMap, Marker, NavigationControl, setWorkerU
 import "maplibre-gl/dist/maplibre-gl.css";
 // Vite empaqueta el worker de MapLibre y entrega su URL relativa (compatible con `base: './'`).
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
-import { along, bearing, greatCircle, length, lineString } from "@turf/turf";
+import { along, bearing, bezierSpline, greatCircle, length, lineSliceAlong, lineString } from "@turf/turf";
 import type { Feature, FeatureCollection, LineString } from "geojson";
 import { reducedMotion } from "@/lib/format";
 
@@ -22,6 +22,7 @@ const STYLE_FALLBACK = "https://tiles.openfreemap.org/styles/positron";
 const PITCH = 38;
 const BEARING = -8;
 const INK = "#14140F";
+const SEA = "#3B82F6";
 
 export interface MapPoint {
   id: string;
@@ -43,6 +44,15 @@ export interface MapPoint {
   ariaLabel?: string;
 }
 
+/** Recorrido opcional por etapas: paradas en orden y un tramo entre cada par. */
+export interface MapTour {
+  /** Punto del mapa al que pertenece: su arco simple se sustituye por el recorrido. */
+  id: string;
+  stops: { id: string; lngLat: LngLat; label: string; side?: "left" | "right" | "top"; /** Marcador propio en el mapa. */ marker?: boolean }[];
+  /** `legs[i]` une `stops[i]` con `stops[i + 1]`. El tramo marítimo puede llevar puntos de paso. */
+  legs: { kind: "aire" | "mar"; via?: LngLat[] }[];
+}
+
 interface Props {
   points: MapPoint[];
   /** Punto seleccionado: ruta resaltada, avión y vuelo de cámara. */
@@ -56,32 +66,59 @@ interface Props {
   fitKey?: string;
   /** Vuela a la ruta activa cuando cambia `activeId`. */
   flyOnActive?: boolean;
+  /** Recorrido de la ruta activa. Sin `tourStep` se dibuja completo (vista general). */
+  tour?: MapTour | null;
+  /** Parada hasta la que se revela la línea; `null` = vista general. */
+  tourStep?: number | null;
+  /** Con el recorrido en marcha, la línea avanza animada hasta `tourStep`. */
+  tourPlaying?: boolean;
+  /** Cambia en cada salto pedido por la vista (para repetir un salto a la misma parada). */
+  tourKey?: number;
+  onTourArrive?: (step: number) => void;
+  /** El usuario tomó el control del mapa durante el recorrido. */
+  onTourInterrupt?: () => void;
+  onTourStop?: (step: number) => void;
   ariaLabel: string;
 }
 
 const PLANE_SVG =
   '<svg width="22" height="22" viewBox="-7 -7 14 14" aria-hidden="true"><path d="M5.5 0 L-0.8 -1.1 L-2.8 -4.6 L-4 -4.6 L-2.6 -1.1 L-4.7 -0.9 L-5.5 -2.3 L-6.1 -2.3 L-5.6 0 L-6.1 2.3 L-5.5 2.3 L-4.7 0.9 L-2.6 1.1 L-4 4.6 L-2.8 4.6 L-0.8 1.1 Z" fill="#14140F" stroke="#FFFFFF" stroke-width=".5" stroke-linejoin="round"/></svg>';
 
-/** Arco de círculo máximo Quito → destino como una sola línea [lng, lat]. */
-function arc(to: LngLat): LngLat[] {
-  const g = greatCircle(QUITO, to, { npoints: 72 }).geometry;
+/** Arco de círculo máximo (por defecto desde Quito) como una sola línea [lng, lat]. */
+function arc(to: LngLat, from: LngLat = QUITO): LngLat[] {
+  const g = greatCircle(from, to, { npoints: 72 }).geometry;
   const coords = g.type === "LineString" ? g.coordinates : g.coordinates.flat();
   return coords.map((c) => [c[0], c[1]] as LngLat);
 }
 
-function routes(points: MapPoint[], activeId: string | null, hoverId: string | null): FeatureCollection<LineString> {
+function routes(points: MapPoint[], activeId: string | null, hoverId: string | null, skip: string | null = null): FeatureCollection<LineString> {
   const hot = hoverId || activeId;
   return {
     type: "FeatureCollection",
-    features: points.map(
-      (p): Feature<LineString> => ({
-        type: "Feature",
-        properties: { id: p.id, color: p.color || INK, dashed: !!p.dashed, on: p.id === hot, dim: !!hot && p.id !== hot },
-        geometry: { type: "LineString", coordinates: arc(p.lngLat) },
-      }),
-    ),
+    features: points
+      .filter((p) => p.id !== skip)
+      .map(
+        (p): Feature<LineString> => ({
+          type: "Feature",
+          properties: { id: p.id, color: p.color || INK, dashed: !!p.dashed, on: p.id === hot, dim: !!hot && p.id !== hot },
+          geometry: { type: "LineString", coordinates: arc(p.lngLat) },
+        }),
+      ),
   };
 }
+
+/** Línea de cada tramo del recorrido: arco aéreo o derrota suavizada por mar. */
+function tourLines(t: MapTour): Feature<LineString>[] {
+  return t.legs.map((leg, i) => {
+    const a = t.stops[i].lngLat,
+      b = t.stops[i + 1].lngLat;
+    if (leg.kind === "aire") return lineString(arc(b, a));
+    const raw = lineString([a, ...(leg.via || []), b]);
+    return raw.geometry.coordinates.length > 2 ? bezierSpline(raw, { sharpness: 0.7, resolution: 6000 }) : raw;
+  });
+}
+
+const EMPTY: FeatureCollection<LineString> = { type: "FeatureCollection", features: [] };
 
 function boundsOf(coords: LngLat[]): LngLatBounds {
   const b = new LngLatBounds(coords[0], coords[0]);
@@ -102,15 +139,17 @@ async function pickStyle(): Promise<string> {
   return STYLE_FALLBACK;
 }
 
-export default function TravelMap3D({ points, activeId, hoverId = null, onPick, onHover, fit = null, fitKey = "", flyOnActive = true, ariaLabel }: Props) {
+export default function TravelMap3D({ points, activeId, hoverId = null, onPick, onHover, fit = null, fitKey = "", flyOnActive = true, tour = null, tourStep = null, tourPlaying = false, tourKey = 0, onTourArrive, onTourInterrupt, onTourStop, ariaLabel }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
   const ready = useRef(false);
   const markers = useRef(new Map<string, { m: Marker; el: HTMLButtonElement }>());
   const plane = useRef<{ m: Marker; raf: number } | null>(null);
   // Últimos valores para los manejadores creados una sola vez.
-  const live = useRef({ points, activeId, hoverId, onPick, onHover, fit, flyOnActive });
-  live.current = { points, activeId, hoverId, onPick, onHover, fit, flyOnActive };
+  const live = useRef({ points, activeId, hoverId, onPick, onHover, fit, flyOnActive, tour, tourStep, tourPlaying, tourKey, onTourArrive, onTourInterrupt, onTourStop });
+  live.current = { points, activeId, hoverId, onPick, onHover, fit, flyOnActive, tour, tourStep, tourPlaying, tourKey, onTourArrive, onTourInterrupt, onTourStop };
+  /** Estado del recorrido: tramos, avance (tramos completos + fracción) y marcadores. */
+  const T = useRef<{ sig: string; lines: Feature<LineString>[]; lens: number[]; prog: number; raf: number; step: number | null; key: number; head: Marker | null; headEl: HTMLDivElement | null; stops: { m: Marker; el: HTMLButtonElement; i: number }[] }>({ sig: "", lines: [], lens: [], prog: 0, raf: 0, step: null, key: -1, head: null, headEl: null, stops: [] });
 
   const padding = () => {
     const el = box.current;
@@ -146,7 +185,8 @@ export default function TravelMap3D({ points, activeId, hoverId = null, onPick, 
     stopPlane();
     const m = map.current;
     const p = id ? live.current.points.find((x) => x.id === id) : null;
-    if (!m || !p || reducedMotion()) return;
+    // La ruta con recorrido propio lleva su propia cabeza de línea.
+    if (!m || !p || reducedMotion() || live.current.tour?.id === id) return;
     const line = lineString(arc(p.lngLat));
     const total = length(line);
     if (total <= 0) return;
@@ -231,8 +271,161 @@ export default function TravelMap3D({ points, activeId, hoverId = null, onPick, 
   const syncRoutes = () => {
     const m = map.current;
     if (!m || !ready.current) return;
-    const { points: pts, activeId: a, hoverId: h } = live.current;
-    (m.getSource("tm-routes") as GeoJSONSource | undefined)?.setData(routes(pts, a, h));
+    const { points: pts, activeId: a, hoverId: h, tour: t } = live.current;
+    (m.getSource("tm-routes") as GeoJSONSource | undefined)?.setData(routes(pts, a, h, t ? t.id : null));
+  };
+
+  /* ---------- recorrido por etapas ---------- */
+  const clearTour = () => {
+    const t = T.current;
+    cancelAnimationFrame(t.raf);
+    t.head?.remove();
+    t.head = null;
+    t.headEl = null;
+    t.stops.forEach((x) => x.m.remove());
+    t.stops = [];
+    t.sig = "";
+    t.lines = [];
+    t.lens = [];
+    t.prog = 0;
+    t.step = null;
+    (map.current?.getSource("tm-tour") as GeoJSONSource | undefined)?.setData(EMPTY);
+  };
+
+  /** Dibuja la línea hasta `prog`: el resto queda como trazo tenue. */
+  const setProg = (prog: number) => {
+    const m = map.current,
+      t = T.current,
+      def = live.current.tour;
+    if (!m || !def) return;
+    t.prog = prog;
+    const feats: Feature<LineString>[] = [];
+    t.lines.forEach((ln, i) => {
+      const kind = def.legs[i].kind;
+      feats.push({ ...ln, properties: { kind, ghost: true } });
+      const f = Math.min(1, prog - i);
+      if (f >= 0.999) feats.push({ ...ln, properties: { kind, ghost: false } });
+      else if (f > 0.002) feats.push({ ...lineSliceAlong(ln, 0, t.lens[i] * f), properties: { kind, ghost: false } });
+    });
+    (m.getSource("tm-tour") as GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features: feats });
+    const cur = Math.round(prog),
+      touring = live.current.tourStep !== null;
+    t.stops.forEach(({ el, i }) => {
+      el.dataset.on = touring && i === cur && Math.abs(prog - cur) < 0.02 ? "1" : "0";
+      el.dataset.dim = touring && i > prog + 0.02 ? "1" : "0";
+    });
+    // Cabeza de la línea: avión en el tramo aéreo, barco en el marítimo.
+    if (!touring || !t.lines.length) {
+      t.head?.remove();
+      t.head = null;
+      t.headEl = null;
+      return;
+    }
+    const li = Math.min(t.lines.length - 1, Math.max(0, Math.ceil(prog - 1e-6) - 1)),
+      f = Math.min(1, Math.max(0, prog - li)),
+      ln = t.lines[li],
+      d = t.lens[li] * f,
+      a = along(ln, d).geometry.coordinates,
+      back = along(ln, Math.max(0, d - t.lens[li] * 0.01)).geometry.coordinates,
+      fwd = along(ln, Math.min(t.lens[li], d + t.lens[li] * 0.01)).geometry.coordinates,
+      kind = def.legs[li].kind;
+    if (!t.head || !t.headEl) {
+      const el = document.createElement("div");
+      t.headEl = el;
+      t.head = new Marker({ element: el, rotationAlignment: "map", pitchAlignment: "map" }).setLngLat([a[0], a[1]]).addTo(m);
+    }
+    if (t.headEl.dataset.kind !== kind) {
+      t.headEl.dataset.kind = kind;
+      t.headEl.className = kind === "aire" ? "tm-plane" : "tm-ship";
+      t.headEl.innerHTML = kind === "aire" ? PLANE_SVG : "<span></span>";
+    }
+    t.head.setLngLat([a[0], a[1]]);
+    // El icono del avión apunta al este: se resta 90° al rumbo geográfico.
+    t.head.setRotation(kind === "aire" ? bearing(back, fwd) - 90 : 0);
+  };
+
+  const flyTour = (coords: LngLat[], maxZoom: number) => {
+    const m = map.current;
+    if (!m || !coords.length) return;
+    const cam = m.cameraForBounds(boundsOf(coords), { padding: padding() + 28, pitch: PITCH, bearing: BEARING, maxZoom });
+    if (!cam || !cam.center) return;
+    m.flyTo({ center: cam.center, zoom: cam.zoom, pitch: PITCH, bearing: BEARING, duration: reducedMotion() ? 0 : 1200, essential: true });
+  };
+  const lineCoords = (i: number): LngLat[] => T.current.lines[i].geometry.coordinates.map((c) => [c[0], c[1]] as LngLat);
+
+  /** Aplica `tour`, `tourStep` y `tourPlaying`: salta, pausa o anima el tramo en curso. */
+  const syncTour = () => {
+    const m = map.current,
+      t = T.current;
+    if (!m || !ready.current) return;
+    cancelAnimationFrame(t.raf);
+    const { tour: def, tourStep: step, tourPlaying: playing, tourKey: key } = live.current;
+    if (!def) {
+      if (t.sig) clearTour();
+      return;
+    }
+    const sig = JSON.stringify(def);
+    const fresh = t.sig !== sig;
+    if (fresh) {
+      clearTour();
+      t.sig = sig;
+      t.lines = tourLines(def);
+      t.lens = t.lines.map((l) => length(l));
+      let n = 0;
+      def.stops.forEach((st, i) => {
+        if (!st.marker) return;
+        n++;
+        const el = document.createElement("button");
+        el.type = "button";
+        el.className = "tm-pin tm-stop";
+        el.dataset.badge = "1";
+        el.dataset.side = st.side || "right";
+        el.style.setProperty("--tm", SEA);
+        el.setAttribute("aria-label", `Escala ${n}: ${st.label}. Ir a esta parada`);
+        el.innerHTML = `<span class="tm-dot">${n}</span><span class="tm-lab"><b>${esc(st.label)}</b></span>`;
+        el.addEventListener("click", (e) => {
+          e.stopPropagation();
+          live.current.onTourStop?.(i);
+        });
+        t.stops.push({ m: new Marker({ element: el, anchor: "center" }).setLngLat(st.lngLat).addTo(m), el, i });
+      });
+    }
+    const last = def.legs.length;
+    const paused = !fresh && !playing && step === t.step && key === t.key;
+    t.step = step;
+    t.key = key;
+    if (paused) {
+      setProg(t.prog);
+      return;
+    }
+    const target = step === null ? last : Math.max(0, Math.min(last, step));
+    if (step === null || !playing || reducedMotion() || target <= t.prog) {
+      setProg(target);
+      if (step === null) flyTour(t.lines.flatMap((_, i) => lineCoords(i)), 5);
+      else if (!playing || target === 0) m.flyTo({ center: def.stops[target].lngLat, zoom: target === 0 ? 4.4 : 5.4, pitch: PITCH, bearing: BEARING, duration: reducedMotion() ? 0 : 1300, essential: true });
+      else flyTour(lineCoords(target - 1), 5.6);
+      if (playing && step !== null) live.current.onTourArrive?.(target);
+      return;
+    }
+    let leg = -1,
+      prev = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(120, now - prev);
+      prev = now;
+      const cur = Math.min(last - 1, Math.floor(t.prog + 1e-6));
+      if (cur !== leg) {
+        leg = cur;
+        flyTour(lineCoords(leg), 5.6);
+      }
+      const next = Math.min(target, t.prog + dt / (def.legs[cur].kind === "aire" ? 2800 : 2200));
+      setProg(next);
+      if (next >= target) {
+        live.current.onTourArrive?.(target);
+        return;
+      }
+      t.raf = requestAnimationFrame(tick);
+    };
+    t.raf = requestAnimationFrame(tick);
   };
 
   // Crea el mapa cuando el contenedor ya tiene tamaño (las vistas ocultas miden 0).
@@ -283,6 +476,10 @@ export default function TravelMap3D({ points, activeId, hoverId = null, onPick, 
         m.addLayer({ id: "tm-routes-halo", type: "line", source: "tm-routes", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#FFFFFF", "line-width": 5, "line-opacity": ["case", ["get", "on"], 0.9, 0] as unknown as number } });
         m.addLayer({ id: "tm-routes-solid", type: "line", source: "tm-routes", filter: ["!", ["get", "dashed"]], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": color, "line-width": width, "line-opacity": opacity } });
         m.addLayer({ id: "tm-routes-dash", type: "line", source: "tm-routes", filter: ["get", "dashed"], layout: { "line-join": "round" }, paint: { "line-color": color, "line-width": width, "line-opacity": opacity, "line-dasharray": [1.4, 1.6] } });
+        m.addSource("tm-tour", { type: "geojson", data: EMPTY });
+        const ghost = (a: number, b: number) => ["case", ["get", "ghost"], a, b] as unknown as number;
+        m.addLayer({ id: "tm-tour-air", type: "line", source: "tm-tour", filter: ["==", ["get", "kind"], "aire"], layout: { "line-join": "round" }, paint: { "line-color": INK, "line-width": ghost(1.4, 3), "line-opacity": ghost(0.3, 1), "line-dasharray": [1.4, 1.6] } });
+        m.addLayer({ id: "tm-tour-sea", type: "line", source: "tm-tour", filter: ["==", ["get", "kind"], "mar"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": SEA, "line-width": ghost(1.6, 3.4), "line-opacity": ghost(0.34, 1) } });
         ready.current = true;
         // Créditos plegados (siguen disponibles en el botón "i") para no tapar la leyenda.
         const att = el.querySelector(".maplibregl-ctrl-attrib");
@@ -300,7 +497,19 @@ export default function TravelMap3D({ points, activeId, hoverId = null, onPick, 
           if (live.current.flyOnActive) flyToRoute(live.current.activeId);
           startPlane(live.current.activeId);
         }
+        syncRoutes();
+        syncTour();
       });
+      // Si el usuario mueve el mapa, el recorrido en curso se cancela (la cámara ya se detiene sola).
+      const taken = (e: { originalEvent?: unknown }) => {
+        if (!e.originalEvent || !live.current.tour || !live.current.tourPlaying) return;
+        cancelAnimationFrame(T.current.raf);
+        live.current.onTourInterrupt?.();
+      };
+      m.on("dragstart", taken);
+      m.on("zoomstart", taken);
+      m.on("rotatestart", taken);
+      m.on("pitchstart", taken);
     };
 
     const tryCreate = () => {
@@ -320,6 +529,7 @@ export default function TravelMap3D({ points, activeId, hoverId = null, onPick, 
       dead = true;
       ro?.disconnect();
       stopPlane();
+      clearTour();
       pins.forEach((v) => v.m.remove());
       pins.clear();
       ready.current = false;
@@ -353,6 +563,16 @@ export default function TravelMap3D({ points, activeId, hoverId = null, onPick, 
     startPlane(activeId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeId]);
+
+  // Recorrido por etapas de la ruta activa.
+  const tourSig = tour ? JSON.stringify(tour) : "";
+  useEffect(() => {
+    if (!ready.current) return;
+    syncRoutes();
+    startPlane(live.current.activeId);
+    syncTour();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `tourSig` resume `tour`
+  }, [tourSig, tourStep, tourPlaying, tourKey]);
 
   // Encuadre pedido por la vista (Ajustar / Américas / Mundo).
   useEffect(() => {

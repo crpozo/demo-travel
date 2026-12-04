@@ -1,6 +1,7 @@
 /* Explorar en 3D: tres maquetas WebGL (Three.js / React Three Fiber, geometría procedural)
    con configuración y precio en vivo. El escenario y cada escena se cargan bajo demanda. */
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import type { LineItem } from "@/types/agency";
 import { SEM } from "@/data/seed";
 import { li, sum } from "@/lib/agency";
@@ -12,9 +13,11 @@ import { Stepper } from "@/components/ui/primitives";
 import { Seg } from "@/components/ui/SegmentedControl";
 import { EXPLODED_ISO, EXPLODED_POSE, PRESETS, ZONE_POSE, cabinPose, deckPose, galStopPose, type CamPose } from "@/scenes3d/poses";
 import { SCENES, explorePkg, type ExploreFilters, type SceneKey } from "@/views/explore/catalog";
+import { cruiseRouteText } from "@/views/explore/cruiseRoute";
 import { useArmar } from "@/views/explore/useArmar";
 import { ADDON_DECKS, AMBS, CABINS, DECKS, GAL_CABINS, GAL_STOPS, VIEWS3, ZONES, isSceneKey, type Addons, type Amb, type CabinKey, type Deck, type DeckId, type GalCabinKey, type RoomViewKey, type Zone, type ZoneId } from "./explore3d/data";
 import { CruisePanel, GalapagosPanel, ResortPanel } from "./explore3d/panels";
+import { NoScene3D, Scene3DBoundary, canWebGL } from "./explore3d/Fallback";
 
 const TravelCanvas3D = lazy(() => import("@/scenes3d/TravelCanvas3D"));
 const CruiseScene3D = lazy(() => import("@/scenes3d/CruiseScene3D"));
@@ -47,7 +50,29 @@ export default function Explore3DView() {
   const [exploded, setExploded] = useState(false);
   const [deck, setDeck] = useState<DeckId>(9);
   const [cabin, setCabin] = useState<CabinKey>("balcon");
+  /** Último cambio de cabina, para mostrar qué cambia respecto de la selección anterior. */
+  const [change, setChange] = useState<{ from: CabinKey; to: CabinKey } | null>(null);
   const [addons, setAddons] = useState<Addons>({});
+  const [webgl, setWebgl] = useState(canWebGL);
+  // La maqueta solo se dibuja mientras está a la vista (vista activa, en pantalla y pestaña visible).
+  const [stage, setStage] = useState<HTMLDivElement | null>(null);
+  const [onScreen, setOnScreen] = useState(true);
+  useEffect(() => {
+    const el = stage;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    let seen = true;
+    const sync = () => setOnScreen(seen && !document.hidden);
+    const io = new IntersectionObserver((es) => {
+      seen = es[es.length - 1].isIntersecting;
+      sync();
+    });
+    io.observe(el);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      io.disconnect();
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, [stage]);
   const [day, setDay] = useState(0);
   const [arrived, setArrived] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -100,7 +125,7 @@ export default function Explore3DView() {
       total = o.tot + extraSum;
     const config: [string, string][] =
       scene === "crucero"
-        ? [["Barco", "Royal Caribbean · 8 noches desde Miami"], ["Cabina", cabinOpt[1] + " · cubierta 9"], ["Ruta", "Miami → Cozumel → Gran Caimán → Nassau"], ...extras.map((e): [string, string] => ["Añadido", e.desc])]
+        ? [["Barco", "Royal Caribbean · 8 noches desde Miami"], ["Cabina", cabinOpt[1] + " · cubierta 9"], ["Ruta", cruiseRouteText(cabinOpt[2])], ...extras.map((e): [string, string] => ["Añadido", e.desc])]
         : scene === "galapagos"
           ? [
               ["Yate", "Yate Anahí · 5 noches"],
@@ -120,9 +145,21 @@ export default function Explore3DView() {
       ["Traslados", lineBy("traslados")],
       ["Seguro de viaje", lineBy("seguro")],
     ];
-    return { destKey, baseF, cabinOpt, galOpt, o, pax, noches, rooms, extras, total, config, fare };
-  }, [scene, F, cabin, addons, galCab, zone, view]);
-  const { baseF, o, pax, noches, extras, total, config, fare } = priced;
+    // Cambio de cabina: se cotiza la selección anterior con la misma lógica y los mismos viajeros.
+    let delta: { from: string; to: string; diff: number; rows: [string, string, string][] } | null = null;
+    if (scene === "crucero" && change && change.to === cabin) {
+      const fromOpt = pick(CABINS, (c) => c[0] === change.from),
+        was = explorePkg(destKey, baseF, fromOpt[2]),
+        wasTotal = was.tot + extraSum;
+      const rows: [string, string, string][] = [];
+      if (was.par.cancel !== o.par.cancel) rows.push(["Cancelación gratuita", `${was.par.cancel} días antes`, `${o.par.cancel} días antes`]);
+      rows.push(["Abono para reservar", fmt(wasTotal * 0.3), fmt(total * 0.3)]);
+      if (was.hotel.perk !== o.hotel.perk) rows.push(["Incluye", was.hotel.perk, o.hotel.perk]);
+      delta = { from: fromOpt[1], to: cabinOpt[1], diff: total - wasTotal, rows };
+    }
+    return { destKey, baseF, cabinOpt, galOpt, o, pax, noches, rooms, extras, total, config, fare, delta };
+  }, [scene, F, cabin, change, addons, galCab, zone, view]);
+  const { baseF, o, pax, noches, extras, total, config, fare, delta } = priced;
   const reserve = () => armar({ ...o, items: o.items.concat(extras), tot: total }, { ...baseF, style: scene === "resort" ? "todo" : "boutique" }, s.ui.profile !== undefined ? s.ui.profile : "sofia", extras);
 
   /* ---- Galápagos: recorrido día a día ---- */
@@ -164,6 +201,7 @@ export default function Explore3DView() {
     if (ad) setAddons((a) => ({ ...a, [ad.id]: true }));
   };
   const pickCabin = (k: CabinKey) => {
+    if (k !== cabin) setChange({ from: cabin, to: k });
     setCabin(k);
     setDeck(9);
     setExploded(true);
@@ -174,6 +212,33 @@ export default function Explore3DView() {
     focus(ZONE_POSE[z.id]);
   };
 
+  const noScene = <NoScene3D cruise={scene === "crucero" ? { deck, cabin, filters: baseF, pickDeck, pickCabin } : undefined} />;
+  const canvas = (
+    <div ref={setStage} className={"s3d amb-" + amb} aria-label={`Maqueta 3D de ${SCENES[scene].n}. Arrastra para girar.`} role="application">
+      <Suspense fallback={<div className="absolute inset-0 flex items-center justify-center text-sm mut">Preparando la maqueta 3D…</div>}>
+        <TravelCanvas3D amb={amb} pose={shot.pose} poseKey={shot.n} autoRotate={auto} active={active && onScreen} sea={scene === "crucero" ? "caribe" : "turquesa"}>
+          {scene === "crucero" ? <CruiseScene3D deck={deck} cabin={cabin} addons={addons} exploded={exploded} pickDeck={pickDeck} pickCabin={pickCabin} /> : scene === "galapagos" ? <GalapagosScene3D day={day} jump={jump} onArrive={setArrived} /> : <ResortScene3D zone={zone} pickZone={pickZone} />}
+        </TravelCanvas3D>
+      </Suspense>
+      <div className="absolute text-xs px-2 py-1 rounded hint3d" style={{ left: 12, bottom: 12, pointerEvents: "none" }}>
+        Arrastra para girar · toca una zona
+      </div>
+      {scene === "crucero" && (
+        <button
+          className="b2 absolute"
+          style={{ right: 12, bottom: 12 }}
+          aria-pressed={exploded}
+          onClick={() => {
+            setExploded((x) => !x);
+            focus(exploded ? PRESETS.crucero.inicio : EXPLODED_POSE);
+          }}
+        >
+          {exploded ? "Juntar cubiertas" : "Separar cubiertas"}
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <div>
       <div className="px-6 md:px-8 py-3 sf bb flex flex-wrap items-center justify-between gap-3">
@@ -182,7 +247,7 @@ export default function Explore3DView() {
       <div className="p-6 md:p-8 x3d">
         <div className="flex flex-col gap-4 min-w-0">
           <div data-tour="3d" className="sf bd rounded-lg overflow-hidden">
-            <div className="px-3 py-2 bb flex flex-wrap items-center gap-2">
+            <div className="px-3 py-2 bb flex flex-wrap items-center gap-2" style={webgl ? undefined : { display: "none" }}>
               <div className="seg" role="group" aria-label={"Cámara"}>
                 <button onClick={() => focus(scene === "crucero" && exploded ? EXPLODED_ISO : PRESETS[scene].iso)}>Isométrica</button>
                 <button onClick={() => focus(PRESETS[scene].top)}>Superior</button>
@@ -200,35 +265,7 @@ export default function Explore3DView() {
               </div>
               <Seg className="ml-auto" ariaLabel="Ambiente" value={amb} onChange={setAmb} options={AMBS} />
             </div>
-            <div className={"s3d amb-" + amb} aria-label={`Maqueta 3D de ${SCENES[scene].n}. Arrastra para girar.`} role="application">
-              <Suspense fallback={<div className="absolute inset-0 flex items-center justify-center text-sm mut">Preparando la maqueta 3D…</div>}>
-                <TravelCanvas3D amb={amb} pose={shot.pose} poseKey={shot.n} autoRotate={auto} active={active} sea={scene === "crucero" ? "caribe" : "turquesa"}>
-                  {scene === "crucero" ? (
-                    <CruiseScene3D deck={deck} cabin={cabin} addons={addons} exploded={exploded} pickDeck={pickDeck} />
-                  ) : scene === "galapagos" ? (
-                    <GalapagosScene3D day={day} jump={jump} onArrive={setArrived} />
-                  ) : (
-                    <ResortScene3D zone={zone} pickZone={pickZone} />
-                  )}
-                </TravelCanvas3D>
-              </Suspense>
-              <div className="absolute text-xs px-2 py-1 rounded hint3d" style={{ left: 12, bottom: 12, pointerEvents: "none" }}>
-                Arrastra para girar · toca una zona
-              </div>
-              {scene === "crucero" && (
-                <button
-                  className="b2 absolute"
-                  style={{ right: 12, bottom: 12 }}
-                  aria-pressed={exploded}
-                  onClick={() => {
-                    setExploded((x) => !x);
-                    focus(exploded ? PRESETS.crucero.inicio : EXPLODED_POSE);
-                  }}
-                >
-                  {exploded ? "Juntar cubiertas" : "Separar cubiertas"}
-                </button>
-              )}
-            </div>
+            <Scene3DBoundary fallback={noScene} onFail={() => setWebgl(false)}>{webgl ? canvas : noScene}</Scene3DBoundary>
           </div>
           {scene === "crucero" && <CruisePanel deck={deck} cabin={cabin} addons={addons} filters={baseF} pickDeck={pickDeck} pickCabin={pickCabin} />}
           {scene === "galapagos" && <GalapagosPanel day={day} playing={playing} onToggle={togglePlay} jump={jump} />}
@@ -256,6 +293,7 @@ export default function Explore3DView() {
             {scene === "resort" && (
               <Seg className="mt-1" ariaLabel="Tipo de vista" value={view} onChange={setView} options={VIEWS3.map(([k, l]) => [k, l] as const)} />
             )}
+            {scene === "crucero" && <Seg className="mt-1" ariaLabel="Categoría de cabina" value={cabin} onChange={pickCabin} options={CABINS.map(([k, l]) => [k, l.replace("Suite con balcón", "Balcón")] as const)} />}
             {scene === "crucero" &&
               ADDON_DECKS.map((dk) => (
                 <label key={dk.id} className="flex items-center justify-between gap-2 text-sm">
@@ -267,6 +305,48 @@ export default function Explore3DView() {
                 </label>
               ))}
           </div>
+          <AnimatePresence initial={false}>
+            {delta && (
+              <motion.div key={delta.from + delta.to} role="status" aria-live="polite" className="bb" style={{ overflow: "hidden" }} initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}>
+                <div className="px-5 py-3 sb flex flex-col gap-2 text-sm">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="lbl">Cambio de cabina</span>
+                    <button className="text-xs mut hv rounded px-1.5 py-0.5" onClick={() => setChange(null)}>
+                      Ocultar
+                    </button>
+                  </div>
+                  <div className="font-medium">
+                    {delta.from}
+                    {" → "}
+                    {delta.to}
+                  </div>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="text-xl font-semibold tn" style={{ color: delta.diff < 0 ? SEM.ok : "#14140F" }}>
+                      {(delta.diff < 0 ? "−" : "+") + fmt(Math.abs(delta.diff))}
+                    </span>
+                    <span className="text-xs mut text-right">
+                      {"Nuevo total "}
+                      <span className="tn ink font-semibold">{fmt(total)}</span>
+                    </span>
+                  </div>
+                  <dl className="flex flex-col gap-1.5 bt pt-2">
+                    {delta.rows.map(([l, a, b]) => (
+                      <div key={l}>
+                        <dt className="text-xs mut">{l}</dt>
+                        <dd className="text-sm">
+                          <span className="mut" style={{ textDecoration: "line-through" }}>
+                            {a}
+                          </span>
+                          {" → "}
+                          <span className="font-medium">{b}</span>
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
           <div className="px-5 py-3 flex flex-col gap-1.5 text-sm bb">
             <div className="lbl mb-1">Desglose de tarifa</div>
             {fare.map(([l, v]) => (

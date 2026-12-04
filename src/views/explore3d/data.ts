@@ -1,6 +1,7 @@
 /* Datos de negocio de "Explorar en 3D" (crucero, Galápagos y resort).
    Las escenas WebGL viven en `src/scenes3d/`. */
 import type { SceneKey } from "@/views/explore/catalog";
+import { cruisePorts } from "@/views/explore/cruiseRoute";
 
 export type Amb = "dia" | "atardecer" | "noche";
 export const AMBS: [Amb, string][] = [
@@ -34,7 +35,7 @@ export const DECKS: Deck[] = [
   { id: 12, n: "Cubierta 12", sub: "Sol y piscina", addon: { id: "cabana", n: "Cabaña privada junto a la piscina", per: "viaje", price: 180 } },
   { id: 9, n: "Cubierta 9", sub: "Suites con balcón y cabinas" },
   { id: 6, n: "Cubierta 6", sub: "Restaurantes y teatro", addon: { id: "cena", n: "Cena de especialidad con show", per: "persona", price: 65 } },
-  { id: 0, n: "Casco y ruta", sub: "Miami · Cozumel · Gran Caimán · Nassau" },
+  { id: 0, n: "Casco y ruta", sub: ["Miami", ...cruisePorts()].join(" · ") },
 ];
 
 /** Cubiertas con un añadido opcional. */
@@ -47,6 +48,10 @@ export const CABINS: [CabinKey, string, number][] = [
   ["vista", "Vista al mar", 1],
   ["balcon", "Suite con balcón", 2],
 ];
+/** Cubierta en la que la maqueta y el catálogo sitúan las cabinas. */
+export const CABIN_DECK: DeckId = 9;
+/** Categorías de cabina disponibles en una cubierta. */
+export const cabinsOnDeck = (id: DeckId): typeof CABINS => (id === CABIN_DECK ? CABINS : []);
 
 /* ---------- Galápagos en yate ---------- */
 export interface GalStop {

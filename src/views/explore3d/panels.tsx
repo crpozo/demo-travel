@@ -2,7 +2,8 @@
 import { Pause, Play } from "@/components/ui/icons";
 import { fmt } from "@/lib/format";
 import { explorePkg, type ExploreFilters } from "@/views/explore/catalog";
-import { CABINS, DECKS, GAL_STOPS, ZONES, type Addons, type CabinKey, type Deck, type DeckId, type Zone, type ZoneId } from "./data";
+import { DEST } from "@/data/seed";
+import { CABINS, CABIN_DECK, DECKS, GAL_STOPS, ZONES, cabinsOnDeck, type Addons, type CabinKey, type Deck, type DeckId, type Zone, type ZoneId } from "./data";
 
 interface CruisePanelProps {
   deck: DeckId;
@@ -16,6 +17,10 @@ interface CruisePanelProps {
 
 /** Listas de cubiertas y categorías de cabina bajo la maqueta. */
 export function CruisePanel({ deck, cabin, addons, filters, pickDeck, pickCabin }: CruisePanelProps) {
+  // Con la cubierta de cabinas elegida, sus categorías disponibles se destacan.
+  const here = cabinsOnDeck(deck).map((c) => c[0]);
+  const lit = here.length > 0;
+  const curPp = explorePkg("crucero", filters, (CABINS.find((c) => c[0] === cabin) ?? CABINS[0])[2]).pp;
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <div className="sf bd rounded-lg overflow-hidden">
@@ -34,17 +39,29 @@ export function CruisePanel({ deck, cabin, addons, filters, pickDeck, pickCabin 
           ))}
         </ul>
       </div>
-      <div className="sf bd rounded-lg overflow-hidden">
-        <div className="px-4 py-2.5 bb text-sm font-semibold">Categoría de cabina</div>
+      <div className="sf rounded-lg overflow-hidden" data-lit={lit ? "1" : "0"} style={{ border: "1px solid " + (lit ? "#14140F" : "#E5E7EB"), transition: "border-color .25s" }}>
+        <div className="px-4 py-2.5 bb flex items-center justify-between gap-3">
+          <span className="text-sm font-semibold">Categoría de cabina</span>
+          <span className="text-xs mut">{lit ? `${here.length} disponibles en la cubierta ${CABIN_DECK}` : `En la cubierta ${CABIN_DECK}`}</span>
+        </div>
         <ul className="dv">
           {CABINS.map(([k, l, h]) => {
             const p = explorePkg("crucero", filters, h);
             return (
               <li key={k}>
                 <button onClick={() => pickCabin(k)} className={"w-full px-4 py-2.5 text-left flex items-center justify-between gap-3 " + (cabin === k ? "sb" : "hv")} aria-pressed={cabin === k}>
-                  <span className="text-sm font-medium">{l}</span>
-                  <span className="tn text-sm">
-                    {fmt(p.pp)} <span className="text-xs mut">p/p</span>
+                  <span className="min-w-0">
+                    <span className="text-sm font-medium flex items-center gap-2">
+                      {lit && here.includes(k) && <span aria-hidden="true" className="rounded-full" style={{ width: 7, height: 7, background: "#3B82F6" }} />}
+                      {l}
+                    </span>
+                    <span className="block text-xs mut truncate">{DEST.crucero.hot[h][3]}</span>
+                  </span>
+                  <span className="text-right whitespace-nowrap">
+                    <span className="tn text-sm block">
+                      {fmt(p.pp)} <span className="text-xs mut">p/p</span>
+                    </span>
+                    <span className="tn text-xs mut block">{cabin === k ? "Tu selección" : (p.pp > curPp ? "+" : "−") + fmt(Math.abs(p.pp - curPp)) + " p/p"}</span>
                   </span>
                 </button>
               </li>

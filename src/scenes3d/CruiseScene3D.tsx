@@ -4,7 +4,7 @@ import { Edges } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { reducedMotion } from "@/lib/format";
-import { DECKS, type Addons, type CabinKey, type Deck, type DeckId } from "@/views/explore3d/data";
+import { DECKS, cabinsOnDeck, type Addons, type CabinKey, type Deck, type DeckId } from "@/views/explore3d/data";
 import { C, Clones, GlowMaterial, Hotspot, Matte, Metal, NightLight, Paint, extrudeUp, pickProps, type Clone } from "./kit";
 import { deckY } from "./poses";
 
@@ -177,7 +177,15 @@ interface Props {
   addons: Addons;
   exploded: boolean;
   pickDeck: (dk: Deck) => void;
+  pickCabin: (k: CabinKey) => void;
 }
+
+/** Punto de cada categoría sobre su grupo de cabinas (cubierta 9), repartidos para no montarse. */
+const CAB_SPOT: Record<CabinKey, [number, number, number]> = {
+  vista: [-4.2, 0.42, B9 - 0.26],
+  interior: [-2.5, 0.9, 0],
+  balcon: [-0.7, 0.42, B9 - 0.26],
+};
 
 const deckById = (id: DeckId): Deck => DECKS.find((d) => d.id === id) ?? DECKS[0];
 const IDS = [6, 9, 12] as const;
@@ -192,7 +200,7 @@ const POOL = (() => {
   return { rim: extrudeUp(s, 0.06) };
 })();
 
-export default function CruiseScene3D({ deck, cabin, addons, exploded, pickDeck }: Props) {
+export default function CruiseScene3D({ deck, cabin, addons, exploded, pickDeck, pickCabin }: Props) {
   const groups = useRef<Record<number, THREE.Group | null>>({});
   const hull = useMemo(() => {
     // Ventanas del casco: una franja del propio casco apenas inflada hacia fuera.
@@ -323,6 +331,13 @@ export default function CruiseScene3D({ deck, cabin, addons, exploded, pickDeck 
           </mesh>
           <NightLight position={[-1.5, 0.5, 0]} max={3} distance={5} />
           {spot(9)}
+          {/* Con la cubierta 9 abierta, cada categoría disponible es un punto explorable. */}
+          {exploded &&
+            cabinsOnDeck(deck).map(([k, l]) => (
+              <Hotspot key={k} position={CAB_SPOT[k]} on={cabin === k} onPick={() => pickCabin(k)} label={"Cabina " + l}>
+                {l.replace("Suite con balcón", "Balcón")}
+              </Hotspot>
+            ))}
         </DeckShell>
       </group>
 

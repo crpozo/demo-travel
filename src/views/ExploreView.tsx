@@ -1,10 +1,10 @@
 /* Explorar y Cotizar: buscador dual (por destino o en lenguaje natural), mapa de reserva,
    resultados comparables y paso a Concierge IA o a Explorar en 3D. */
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import type { DestKey } from "@/types/agency";
 import { DEST } from "@/data/seed";
 import { askClaude } from "@/lib/ai";
-import { MESES, durTxt, fmt } from "@/lib/format";
+import { MESES, durTxt, fmt, reducedMotion } from "@/lib/format";
 import { useAgency, useAgencyStore } from "@/store/useAgencyStore";
 import { AN } from "@/components/ui/AnimatedNumber";
 import type { MapPoint } from "@/components/map/TravelMap3D";
@@ -20,6 +20,8 @@ import { ComparePanel } from "./explore/ComparePanel";
 import { Hero } from "./explore/Hero";
 import { ResultCard } from "./explore/ResultCard";
 import { go3D, useArmar } from "./explore/useArmar";
+import { cruiseTour } from "./explore/cruiseRoute";
+import { RouteLegend, RouteTour, TOUR_IDLE, type TourState } from "./explore/RouteTour";
 
 const TravelMap3D = lazy(() => import("@/components/map/TravelMap3D"));
 
@@ -48,6 +50,13 @@ export function ExploreView() {
   const [aiTxt, setAiTxt] = useState<string | null>(null);
   const [cmpN, setCmpN] = useState(0);
   const [fitN, setFitN] = useState(0);
+  /** Recorrido opcional de la ruta en el mapa (solo el crucero lo tiene). */
+  const [tour, setTour] = useState<TourState>(TOUR_IDLE);
+  const [tourSel, setTourSel] = useState(sel);
+  if (tourSel !== sel) {
+    setTourSel(sel);
+    setTour(TOUR_IDLE);
+  }
   // El mapa se descarga mientras el viajero lee la portada: al buscar ya está listo.
   useEffect(() => {
     void import("@/components/map/TravelMap3D");
@@ -104,6 +113,24 @@ export function ExploreView() {
     const pp = explorePkg(k, F).pp;
     return { id: k, lngLat: [DEST[k].lng, DEST[k].lat], label: shortName(DEST[k].n), sub: "desde " + fmt(pp), side: LABEL_SIDE[k] || "right", ariaLabel: `${DEST[k].n}, desde ${fmt(pp)} por persona` };
   });
+  const tourDef = useMemo(() => (sel === "crucero" ? cruiseTour(cur.h) : null), [sel, cur.h]);
+  const tourLast = tourDef ? tourDef.legs.length : 0;
+  // Con el recorrido en marcha, cada llegada programa la salida hacia la parada siguiente.
+  useEffect(() => {
+    if (!tour.playing || tour.step === null || tour.arrived !== tour.step || tour.step >= tourLast) return;
+    const t = window.setTimeout(() => setTour((x) => (x.playing && x.step !== null ? { ...x, step: x.step + 1 } : x)), reducedMotion() ? 1400 : 700);
+    return () => window.clearTimeout(t);
+  }, [tour.playing, tour.step, tour.arrived, tourLast]);
+  const tourToggle = () =>
+    setTour((x) => {
+      if (x.playing) return { ...x, playing: false };
+      if (x.step === null || x.step >= tourLast) return { step: 0, playing: true, arrived: null, n: x.n + 1 };
+      return { ...x, playing: true };
+    });
+  const tourJump = (i: number) => setTour((x) => ({ step: i, playing: false, arrived: i, n: x.n + 1 }));
+  const tourOverview = () => setTour((x) => ({ step: null, playing: false, arrived: null, n: x.n + 1 }));
+  const tourArrive = (i: number) => setTour((x) => ({ ...x, arrived: i, playing: x.playing && i < tourLast }));
+  const tourInterrupt = () => setTour((x) => (x.playing ? { ...x, playing: false } : x));
   /** Clic en el mapa: destino, filtros, tarjeta y listado cambian a la vez. */
   const pickOnMap = openDest;
   /** La foto de portada sigue al destino que se reconoce en el texto. */
@@ -276,13 +303,24 @@ export function ExploreView() {
       </div>
       <div className="w-full max-w-none px-6 py-5 flex flex-col gap-6">
         <div data-tour="explorar" className="xsplit sf bd rounded-lg overflow-hidden">
-          <div className="xmap">
-            <Suspense fallback={null}>
-              <TravelMap3D points={mapPoints} activeId={sel} onPick={pickOnMap} fitKey={"all:" + fitN} ariaLabel="Mapa de destinos desde Quito" />
-            </Suspense>
-            <button className="absolute text-xs px-2 py-1 rounded hv" style={{ left: 10, top: 10, background: "rgba(255,255,255,.92)", border: "1px solid #E5E7EB" }} onClick={() => setFitN((n) => n + 1)}>
-              Ver todos los destinos
-            </button>
+          <div className="xmapcol flex flex-col min-w-0">
+            <div className="xmap flex-1">
+              <Suspense fallback={null}>
+                <TravelMap3D points={mapPoints} activeId={sel} onPick={pickOnMap} fitKey={"all:" + fitN} tour={tourDef} tourStep={tour.step} tourPlaying={tour.playing} tourKey={tour.n} onTourArrive={tourArrive} onTourInterrupt={tourInterrupt} onTourStop={tourJump} ariaLabel="Mapa de destinos desde Quito" />
+              </Suspense>
+              <button
+                className="absolute text-xs px-2 py-1 rounded hv"
+                style={{ left: 10, top: 10, background: "rgba(255,255,255,.92)", border: "1px solid #E5E7EB" }}
+                onClick={() => {
+                  tourInterrupt();
+                  setFitN((n) => n + 1);
+                }}
+              >
+                Ver todos los destinos
+              </button>
+              {tourDef && <RouteLegend />}
+            </div>
+            {tourDef && <RouteTour tour={tourDef} state={tour} onToggle={tourToggle} onJump={tourJump} onOverview={tourOverview} />}
           </div>
           <div className="xside flex flex-col min-w-0">
             <AnimatePresence mode="wait" initial={false}>
